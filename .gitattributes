@@ -1,0 +1,12 @@
+# Normalise line endings in the repository; checkouts follow the platform.
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.icns binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+
+# Shell helpers must keep LF so they run on Linux/macOS unchanged.
+*.sh text eol=lf
