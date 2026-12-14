@@ -1,0 +1,55 @@
+# Flatpak manifest (optional distribution channel)
+#
+# This manifest builds the app from source. It is meant for **local / self-hosted
+# builds**, because it runs `npm ci` and `cargo build` inside the sandbox, which
+# needs network access. Flathub requires vendored sources instead; if you want to
+# publish there, replace the `dir` source with the release tarball, add a
+# `cargo-sources.json` generated with `flatpak-cargo-generator`, and drop the
+# `npm ci` network dependency.
+#
+# Build:
+#   flatpak-builder --user --install --force-clean build-dir flatpak/fi.abicus.desktop.yml
+
+app-id: fi.abicus.desktop
+runtime: org.gnome.Platform
+runtime-version: "48"
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+  - org.freedesktop.Sdk.Extension.node22
+command: abicus-desktop
+
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # StatusNotifierItem for the tray icon.
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --talk-name=org.freedesktop.Notifications
+  # Settings and window state live in the app config dir.
+  - --filesystem=xdg-config/fi.abicus.desktop:create
+
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/node22/bin
+  env:
+    CARGO_HOME: /run/build/abicus-desktop/cargo
+    XDG_CACHE_HOME: /run/build/abicus-desktop/flatpak-node/cache
+    npm_config_cache: /run/build/abicus-desktop/flatpak-node/npm-cache
+    WEBKIT_DISABLE_DMABUF_RENDERER: "0"
+
+modules:
+  - name: abicus-desktop
+    buildsystem: simple
+    build-commands:
+      - npm ci --no-audit --no-fund
+      - npm run build
+      - cargo build --release --manifest-path src-tauri/Cargo.toml
+      - install -Dm755 src-tauri/target/release/abicus-desktop /app/bin/abicus-desktop
+      - install -Dm644 packaging/fi.abicus.desktop.desktop /app/share/applications/fi.abicus.desktop.desktop
+      - install -Dm644 packaging/fi.abicus.desktop.metainfo.xml /app/share/metainfo/fi.abicus.desktop.metainfo.xml
+      - install -Dm644 src-tauri/icons/icon.png /app/share/icons/hicolor/512x512/apps/fi.abicus.desktop.png
+      - install -Dm644 src-tauri/icons/128x128.png /app/share/icons/hicolor/128x128/apps/fi.abicus.desktop.png
+    sources:
+      - type: dir
+        path: ..

@@ -1,0 +1,77 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bundle:
+    name: Bundle (${{ matrix.label }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            label: windows-x86_64
+            args: ""
+          - platform: ubuntu-22.04
+            label: linux-x86_64
+            args: ""
+    runs-on: ${{ matrix.platform }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: ${{ matrix.label }}
+
+      - name: Install Linux bundling dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libgtk-3-dev \
+            rpm
+
+      - run: npm ci
+
+      # Produces .msi + NSIS .exe on Windows and .deb + .rpm + .AppImage on Linux
+      # (Tauri skips bundle targets that are not supported by the host).
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "Abicus Desktop ${{ github.ref_name }}"
+          releaseBody: |
+            Cross-platform builds of Abicus Desktop ${{ github.ref_name }}.
+
+            | Platform | Assets |
+            | --- | --- |
+            | Windows | `.msi` (WiX), `.exe` (NSIS) |
+            | Linux | `.AppImage`, `.deb`, `.rpm` |
+
+            Linux note: if resizing flickers or the window crashes on NVIDIA + Wayland,
+            enable *Settings → Linux compatibility → Safe rendering mode* and restart.
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}

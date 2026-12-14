@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Abicus
+GenericName=Scientific Calculator
+Comment=Lightweight desktop shell for the Abicus scientific calculator
+Exec=abicus-desktop
+Icon=fi.abicus.desktop
+Terminal=false
+Categories=Utility;Calculator;Education;
+Keywords=calculator;math;scientific;abicus;
+StartupWMClass=abicus-desktop
+StartupNotify=true

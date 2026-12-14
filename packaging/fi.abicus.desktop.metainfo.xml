@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>fi.abicus.desktop</id>
+
+  <name>Abicus</name>
+  <summary>Scientific calculator with a native desktop shell</summary>
+
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+
+  <description>
+    <p>
+      Abicus Desktop wraps the Abicus scientific calculator in a Tauri window.
+      The calculator itself is the upstream Digabi Abicus web app; this shell adds
+      reliable edge and corner resizing on Linux, proportional or expandable
+      layouts, always-on-top, adjustable window opacity, a result tape and a tray
+      icon.
+    </p>
+    <p>Keyboard: Ctrl+= / Ctrl+- zoom, Ctrl+Shift+C copies the last result.</p>
+  </description>
+
+  <launchable type="desktop-id">fi.abicus.desktop.desktop</launchable>
+
+  <url type="homepage">https://digabi.github.io/abicus/</url>
+
+  <developer_name>Abicus Desktop contributors</developer_name>
+
+  <content_rating type="oars-1.1" />
+
+  <releases>
+    <release version="0.1.0" date="2026-12-14">
+      <description>
+        <p>First release: resize engine, scalable and expandable layouts, settings, tray and packaging.</p>
+      </description>
+    </release>
+  </releases>
+</component>
