@@ -1,0 +1,142 @@
+# AGENTS.md
+
+Working notes for AI agents (and humans) changing this repository. Product documentation lives in
+[README.md](README.md); this file is about *how to work here without breaking it*.
+
+## What this is
+
+`abicus-desktop` is a Tauri v2 desktop shell around the upstream **Abicus** calculator. Abicus is a
+React + TypeScript + Vite web app pulled in as a git submodule at `upstream/abicus` and mounted,
+unmodified, inside a single webview. Everything in `src/` and `src-tauri/` is the shell: window chrome,
+resize/scale behaviour, settings, tray, packaging.
+
+**Non-goals:** reimplementing calculator logic, forking upstream, multiple webviews, mobile.
+
+## Golden rules
+
+1. **Never edit anything under `upstream/`.** It is a submodule pinned to a commit. Adapt through Vite
+   aliases, React composition and CSS overrides (`src/styles/abicus.css`).
+2. **One webview.** Do not add child webviews or a second window; the whole design depends on a single
+   surface for crisp, synchronised resizing on WebView2 and WebKitGTK.
+3. **Never zoom the webview.** No `setZoom()`, no Tauri zoom APIs. Zoom lives entirely in
+   `src/lib/layout.ts` (`computeLayout`) and is applied as a CSS `transform` on `.stage__content`.
+4. **All Tauri IPC goes through `src/lib/bridge.ts` / `src/lib/window.ts`.** They no-op when
+   `isTauri` is false so `npm run dev` in a plain browser still works.
+5. **Settings have two definitions.** `src/lib/settings.ts` (`Settings`, `normalizeSettings`) and
+   `src-tauri/src/settings.rs` (`Settings`, `sanitized`). Change both, keep `serde(rename_all =
+   "camelCase")`, and keep defaults identical to `DEFAULT_SETTINGS`.
+6. **New JS → native window call = new capability entry** in `src-tauri/capabilities/default.json`.
+   Missing permissions fail at runtime, not at build time.
+7. **No opaque backgrounds** on `html`/`body`: the window is transparent so the opacity setting can
+   reveal what is behind it.
+
+## Commands
+
+| Task | Command |
+| --- | --- |
+| Fetch upstream (first checkout) | `git submodule update --init --recursive` |
+| Install JS deps | `npm install` |
+| Typecheck / lint gate | `npm run typecheck` |
+| Web bundle (Tailwind + fonts) | `npm run build` |
+| Run the native app | `npm run desktop` (Tauri dev, port 1420 fixed) |
+| Run it when the window refuses to open | `npm run desktop:windows` (builds into `%LOCALAPPDATA%`) |
+| Browser-only preview | `npm run dev` |
+| Rust check | `cd src-tauri && cargo check` |
+| Format / lint Rust | `cd src-tauri && cargo fmt --all && cargo clippy --all-targets` |
+| Installers | `npm run bundle` |
+| Regenerate icons | `npm run icons` (needs Python + Pillow) |
+| Upstream revision / bump | `npm run upstream:status`, `npm run upstream:update` |
+
+`npm run build` is not just a bundler run: it typechecks first and verifies that upstream fonts still
+resolve through `vite/upstream-assets.ts`.
+
+## Where to change what
+
+| You want to… | Touch |
+| --- | --- |
+| Change the scale/expand math | `src/lib/layout.ts`, then `src/hooks/useWindowScale.ts` for measurement |
+| Add a title bar control | `src/components/TitleBar.tsx` + `src/styles/shell.css`; wire the handler in `src/shell/DesktopShell.tsx` |
+| Add a setting | the two `Settings` schemas, `src/components/SettingsPopover.tsx`, and *if native* a command in `src-tauri/src/commands.rs` |
+| Change window behaviour (close, tray, decorations) | `src-tauri/src/lib.rs`, `commands.rs`, `tray.rs` |
+| Adjust the Abicus layout for a mode | `src/styles/abicus.css` (selectors only, never upstream files) |
+| Change chrome colours | `src/styles/theme.css` (`--shell-*` tokens) |
+| Add a bundle target / metadata | `src-tauri/tauri.conf.json`, `packaging/`, `.github/workflows/release.yml` |
+
+## Invariants worth knowing
+
+- `BASE_SIZE = 416 × 616` in `src/lib/constants.ts` is derived from the upstream layout (5×8 key grid,
+  48px keys, 8px gaps, 128px screen, 16px padding). If upstream changes the keypad, recompute it — every
+  fit calculation depends on it.
+- **z-index ladder:** resize handles `30` → popover backdrop `40` → popover `50` → toast `60`. The title
+  bar sits below the handles so edge drags work over the chrome.
+- **Drag regions:** `data-tauri-drag-region` belongs on the bar and its inert children only. Interactive
+  children must not carry it, or clicks become drags.
+- **Expand mode** works because the display region is the only flexible element upstream. It is targeted
+  with `.shell[data-mode="expand"] .abi-app > main > div:first-child`; if upstream changes the `Screen`
+  markup, update that selector and re-check both modes.
+- **Font URLs** are absolute (`/src/assets/fonts/...`) in the upstream stylesheet. The Vite plugin serves
+  them in dev and emits them into `dist`; do not copy fonts into the repository.
+- **Window state** is handled by `tauri-plugin-window-state`; `rememberBounds` only changes the flags
+  computed in `run()` before the builder starts, so it is read through `settings::load_early()`.
+- **Close flow** is centralised: the shell's ✕ calls the `request_close` command, and the
+  `CloseRequested` handler applies the same `closeBehavior`. Do not call `window.close()` directly.
+
+## Verification (definition of done)
+
+Run in this order; all must pass before claiming a change works:
+
+```bash
+npm run typecheck      # TS strict: noUncheckedIndexedAccess, noUnusedLocals
+npm run build          # Vite: Tailwind scan, upstream fonts emitted under dist/src/assets
+cd src-tauri && cargo fmt --all -- --check && cargo clippy --all-targets -- -D warnings
+npm run desktop        # manual: resize all 8 edges, both modes, settings, tray, close
+```
+
+Manual checklist on a real desktop session:
+
+1. Drag every edge and corner; no flicker, no gaps, scale follows the window.
+2. Toggle Scale ↔ Expand; the keypad keeps its size in Expand and the display grows.
+3. Toggle *Native system titlebar*; window buttons hide and the WM frame returns.
+4. Copy the last result (button + `Ctrl+Shift+C`), verify clipboard contents.
+5. Quit with the ✕ and with the tray menu; confirm close behaviour setting is respected.
+6. Linux/Wayland only: check the always-on-top note, tray presence and safe-rendering toggle.
+
+## Upstream sync
+
+```bash
+npm run upstream:status                 # record the pinned commit
+git submodule update --remote upstream/abicus
+git diff --submodule=log upstream       # review what changed in Abicus
+npm run typecheck && npm run build && npm run desktop
+git commit -m "chore(upstream): bump abicus to <sha>"
+```
+
+Then verify the three integration points still hold: the imports in `src/main.tsx` and
+`src/shell/DesktopShell.tsx` (`#/app`, `#/state`, `#/error-boundary`, `#/main.css`), the Tailwind theme
+variables used by `src/styles/abicus.css`, and the `__GIT_REF__` define in `vite.config.ts`.
+
+## Environment quirks (Windows sandbox, DSH)
+
+- **git over HTTPS** can fail with `schannel: AcquireCredentialsHandle failed: SEC_E_NO_CREDENTIALS`.
+  Use the OpenSSL backend for network commands: `git -c http.sslBackend=openssl ...`, or point
+  `GIT_CONFIG_GLOBAL` at a config file containing `[http]\nsslBackend = openssl`.
+- **npm** may be blocked writing to the user cache; set `npm_config_cache` to a directory inside the
+  workspace (`.npm-cache/`, already gitignored).
+- **Cargo** downloads need network access to crates.io; if a sandbox blocks schannel, run the cargo
+  command with full access. `cargo check` is the fastest signal (no linking).
+- **The window may not open from this folder.** When the debug executable lives under a synced or
+  ACL-restricted directory (a synced `Documents` folder, or an agent sandbox), `tauri dev` dies with
+  `Failed to setup app: Access is denied. (os error 5)` while WebView2 creates the window. Build
+  outside the repository instead: `npm run desktop:windows` (`scripts/dev-windows.ps1` sets
+  `CARGO_TARGET_DIR` to `%LOCALAPPDATA%\abicus-desktop-target`). Release builds are unaffected.
+- Native builds need MSVC + WebView2 on Windows and `libwebkit2gtk-4.1-dev` on Linux.
+
+## Style
+
+- TypeScript: 2 spaces, strict mode, prefer pure helpers in `src/lib/*` over logic in components;
+  comments explain *why*, not *what*.
+- React: function components, hooks in `src/hooks/*`, no class components, no global mutable state
+  except the two explicit stores in `src/lib/stores.ts`.
+- Rust: `rustfmt` defaults (4 spaces), no `unwrap()` on user-facing paths — log and degrade.
+- Commits: Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`); scope by area
+  (`feat(shell):`, `fix(linux):`).
