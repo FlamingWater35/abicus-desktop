@@ -130,6 +130,14 @@ pub fn normalize(app: &AppHandle) {
 
 /// Window-event entry point. Cheap when the window is already on ratio.
 pub fn on_resized(app: &AppHandle, size: PhysicalSize<u32>) {
+    // On Windows the sizing hook in `aspect_win` already rewrites the rectangle
+    // before it is applied. Correcting here as well would resize the window a
+    // second time for every mouse move, which the user sees as a stutter.
+    #[cfg(target_os = "windows")]
+    if crate::aspect_win::dragging() {
+        return;
+    }
+
     let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
         return;
     };

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 
 import App from "#/app";
@@ -24,13 +24,32 @@ import { copyText, minimizeWindow, requestClose, resizeTo, setWindowChrome, togg
 const APP_VERSION = __APP_VERSION__;
 
 /**
+ * The untouched calculator: upstream providers, error boundary and UI.
+ *
+ * Memoised with no props so it never re-renders when the shell re-renders (a
+ * resize updates the scale readout; the calculator itself is scaled by the CSS
+ * transform alone and does not need to render for that).
+ */
+const Calculator = memo(function Calculator() {
+  return (
+    <div className="abi-app" data-upstream-ref={__GIT_REF__}>
+      <ErrorBoundary>
+        <CalculatorProvider>
+          <App />
+          <ResultBridge />
+        </CalculatorProvider>
+      </ErrorBoundary>
+    </div>
+  );
+});
+
+/**
  * Composition root: one webview, one React tree.
  *
- * Everything upstream (providers, error boundary, calculator UI) is imported
- * verbatim from the `upstream/abicus` submodule and wrapped in the desktop
- * chrome. The calculator has exactly one behaviour — it scales with the window
- * and never reflows or zooms — and the window is kept on its aspect ratio, so
- * the keys always reach the edges with no empty space around them.
+ * Everything upstream is imported verbatim from the `upstream/abicus` submodule
+ * and wrapped in the desktop chrome. The calculator has exactly one behaviour —
+ * it scales with the window and never reflows or zooms — and the window is kept
+ * on its aspect ratio, so the keys always reach the edges with no empty space.
  */
 export function DesktopShell() {
   const { settings, update, reset } = useSettings();
@@ -42,13 +61,11 @@ export function DesktopShell() {
   const theme = useResolvedTheme(settings.theme);
   const maximized = useMaximized();
   const answer = useAnswer();
-  const { containerRef, layout } = useWindowScale();
+  const { containerRef, stageRef, contentRef, scale } = useWindowScale();
 
-  // The OS frame replaces the custom header with a slim 28px strip, and the
-  // calculator owns the rest of the client area in both cases. The native side
-  // needs that number to keep the window on the calculator's ratio.
+  // The native side keeps the window on the calculator's ratio, and it needs to
+  // know how much of the client area the shell chrome takes to do that.
   const chromeHeight = settings.nativeTitlebar ? NATIVE_TITLEBAR_HEIGHT : TITLEBAR_HEIGHT;
-
   useEffect(() => {
     void setWindowChrome(chromeHeight);
   }, [chromeHeight]);
@@ -100,7 +117,7 @@ export function DesktopShell() {
       style={shellStyle}
     >
       <TitleBar
-        scale={layout.scale}
+        scale={scale}
         pinned={settings.alwaysOnTop}
         canCopy={answer.result !== null}
         nativeTitlebar={settings.nativeTitlebar}
@@ -117,23 +134,9 @@ export function DesktopShell() {
 
       <main className="shell__body">
         <div className="stage-area" ref={containerRef}>
-          <div className="stage" style={{ width: layout.stage.width, height: layout.stage.height }}>
-            <div
-              className="stage__content"
-              style={{
-                width: layout.content.width,
-                height: layout.content.height,
-                transform: `scale(${layout.scale})`,
-              }}
-            >
-              <div className="abi-app" data-upstream-ref={__GIT_REF__}>
-                <ErrorBoundary>
-                  <CalculatorProvider>
-                    <App />
-                    <ResultBridge />
-                  </CalculatorProvider>
-                </ErrorBoundary>
-              </div>
+          <div className="stage" ref={stageRef}>
+            <div className="stage__content" ref={contentRef}>
+              <Calculator />
             </div>
           </div>
         </div>

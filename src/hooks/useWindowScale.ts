@@ -1,57 +1,66 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { computeLayout } from "@/lib/layout";
-import type { Layout, Size } from "@/lib/layout";
+import type { Layout } from "@/lib/layout";
 
 export interface WindowScaleController {
+  /** Measured element: the area the calculator has to fill. */
   containerRef: RefObject<HTMLDivElement>;
-  layout: Layout;
-  available: Size;
+  /** Box the scaled calculator occupies. */
+  stageRef: RefObject<HTMLDivElement>;
+  /** Fixed-size box the CSS transform is applied to. */
+  contentRef: RefObject<HTMLDivElement>;
+  /** Current scale, updated only when the displayed percentage changes. */
+  scale: number;
+}
+
+function percent(scale: number): number {
+  return Math.round(scale * 100);
 }
 
 /**
- * Measures the stage area and derives the calculator's scale.
+ * Scales the calculator to the window.
  *
- * The calculator fills the stage edge to edge — the window keeps the
- * calculator's aspect ratio (see `src-tauri/src/aspect.rs`), so the scale is the same on
- * both axes and there is no letterboxing.
+ * The geometry is written straight to the DOM inside the `ResizeObserver`
+ * callback instead of going through React state: observations are delivered
+ * before paint, so the scaled calculator and the resized window land in the same
+ * frame. A state update per frame would render the whole calculator subtree at
+ * the drag rate, which is what makes a window resize stutter.
  *
- * Resize observations are coalesced into a `requestAnimationFrame` so a slow
- * drag cannot enqueue more React renders than the compositor can show; that is
- * the WebKitGTK stutter guard.
+ * The React state is only the readout in the title bar, and it changes when the
+ * rounded percentage does â€” a handful of renders per drag, not per frame.
  */
 export function useWindowScale(): WindowScaleController {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [available, setAvailable] = useState<Size>({ width: 1, height: 1 });
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const [scale, setScale] = useState(1);
 
-  useEffect(() => {
-    const element = containerRef.current;
-    if (!element) return;
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    const stage = stageRef.current;
+    const content = contentRef.current;
+    if (!container || !stage || !content) return;
 
-    let frame = 0;
+    const apply = () => {
+      const layout: Layout = computeLayout({
+        width: container.clientWidth,
+        height: container.clientHeight,
+      });
 
-    const measure = () => {
-      frame = 0;
-      const width = Math.max(1, Math.floor(element.clientWidth));
-      const height = Math.max(1, Math.floor(element.clientHeight));
-      setAvailable(current => (current.width === width && current.height === height ? current : { width, height }));
+      stage.style.width = `${layout.stage.width}px`;
+      stage.style.height = `${layout.stage.height}px`;
+      content.style.transform = `scale(${layout.scale})`;
+
+      setScale(current => (percent(current) === percent(layout.scale) ? current : layout.scale));
     };
 
-    const schedule = () => {
-      if (frame !== 0) return;
-      frame = window.requestAnimationFrame(measure);
-    };
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(container);
 
-    measure();
-    const observer = new ResizeObserver(schedule);
-    observer.observe(element);
-
-    return () => {
-      observer.disconnect();
-      if (frame !== 0) window.cancelAnimationFrame(frame);
-    };
+    return () => observer.disconnect();
   }, []);
 
-  const layout = computeLayout(available);
-  return { containerRef, layout, available };
+  return { containerRef, stageRef, contentRef, scale };
 }
