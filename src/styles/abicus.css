@@ -1,0 +1,52 @@
+/*
+ * Adaptations to the upstream Abicus layout.
+ *
+ * Rule: upstream sources are never edited. Everything here is a selector-level
+ * override applied through the wrapper's own class names (`abi-app`, `stage`).
+ */
+
+.abi-app {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  /*
+   * Upstream renders its keypad against the *browser default* text colour: only
+   * the dark-blue and red keys carry `text-white`, the white digit keys inherit.
+   * The desktop chrome sets a light foreground on <body>, so take the text colour
+   * back here or the digits disappear into their white keys.
+   */
+  color: #000;
+}
+
+.abi-app > main {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/*
+ * Expand mode ("workspace feel"): the floating display region is the only part
+ * of the upstream layout that can absorb height, so it grows while the keypad
+ * keeps its natural size at the user's zoom.
+ *
+ * The selectors are intentionally more specific than Tailwind's `h-32`.
+ */
+.shell[data-mode="expand"] .abi-app > main > div:first-child {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 8rem;
+}
+
+/* Keep the tall input text readable when the display grows. */
+.shell[data-mode="expand"] .abi-app main input[type="text"] {
+  padding-bottom: 1rem;
+}
+
+/* WebKitGTK paints a focus ring on the wrapping element; the upstream design
+ * already shows focus with a ring on the container, so avoid doubling it. */
+.abi-app input,
+.abi-app button {
+  outline-color: var(--shell-accent);
+}

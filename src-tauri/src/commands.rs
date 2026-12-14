@@ -1,0 +1,93 @@
+use tauri::{AppHandle, Emitter, Manager, State};
+
+use crate::platform::{self, PlatformInfo};
+use crate::settings::{self, Settings};
+use crate::{shortcuts, AppState};
+
+#[tauri::command]
+pub fn get_settings(app: AppHandle) -> Settings {
+    settings::load(&app)
+}
+
+/// Persists the settings and applies the ones that touch the native window.
+#[tauri::command]
+pub fn set_settings(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    settings: Settings,
+) -> Result<Settings, String> {
+    let next = settings.sanitized();
+    let previous = state
+        .settings
+        .lock()
+        .map(|current| current.clone())
+        .map_err(|_| "settings lock poisoned".to_string())?;
+
+    settings::save(&app, &next)?;
+
+    if let Ok(mut current) = state.settings.lock() {
+        *current = next.clone();
+    }
+
+    apply_window_settings(&app, &next);
+
+    if previous.global_shortcut != next.global_shortcut {
+        // Best effort: an invalid accelerator must not reject the whole save.
+        if let Err(error) = shortcuts::apply(&app, next.global_shortcut.as_deref()) {
+            eprintln!("[abicus-desktop] global shortcut not applied: {error}");
+        }
+    }
+
+    let _ = app.emit("settings:changed", &next);
+    Ok(next)
+}
+
+/// Applies window-level flags from the given settings.
+pub fn apply_window_settings(app: &AppHandle, settings: &Settings) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_always_on_top(settings.always_on_top);
+
+        if !cfg!(target_os = "linux") || !platform::is_wayland() {
+            // GTK on Wayland cannot re-decorate a mapped window; the setting is
+            // applied anyway on X11 and Windows.
+            let _ = window.set_decorations(settings.native_titlebar);
+        }
+    }
+}
+
+#[tauri::command]
+pub fn platform_info() -> PlatformInfo {
+    platform::info()
+}
+
+#[tauri::command]
+pub fn apply_global_shortcut(app: AppHandle, accelerator: Option<String>) -> Result<(), String> {
+    shortcuts::apply(&app, accelerator.as_deref())
+}
+
+/// Writes or removes the safe-rendering flag. Returns `true` when a restart is
+/// required for the change to take effect.
+#[tauri::command]
+pub fn set_safe_rendering(enabled: bool) -> Result<bool, String> {
+    settings::set_safe_rendering(enabled)?;
+    Ok(true)
+}
+
+/// Single entry point for the custom close button so the configured close
+/// behaviour (quit / minimise to tray) is honoured in one place.
+#[tauri::command]
+pub fn request_close(app: AppHandle, state: State<'_, AppState>) {
+    let behavior = state
+        .settings
+        .lock()
+        .map(|settings| settings.close_behavior.clone())
+        .unwrap_or_else(|_| "quit".to_string());
+
+    if behavior == "tray" {
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.hide();
+        }
+    } else {
+        app.exit(0);
+    }
+}
