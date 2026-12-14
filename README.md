@@ -109,9 +109,14 @@ scale = clamp(min(width / 416, height / 616), 0.4, 3)
 That is the whole model. The calculator never reflows, never scrolls and never zooms: it only gets
 bigger or smaller, and the window is kept on its shape so nothing ends up letterboxed.
 
-- **The window follows the calculator.** After a resize settles (180ms quiet period), the window height
-  is corrected to `width / (416/616) + 32` — the title bar is the only fixed chrome. The correction is
-  skipped while maximised, and it never fights the window manager frame-by-frame.
+- **The window follows the calculator, live.** The window is held to
+  `client_width : client_height − header = 416 : 616`, corrected *while* you drag rather than after it
+  settles, so the calculator scales in step with the pointer and the window never jumps afterwards.
+  - On Windows, `src-tauri/src/aspect_win.rs` subclasses the window procedure and rewrites the
+    rectangle in `WM_SIZING`, before Windows applies it: one size per mouse move, nothing to correct
+    one frame later. The edge you drag leads; the other dimension is derived.
+  - Everywhere (and on Windows as a fallback for restores and presets), `src-tauri/src/aspect.rs`
+    corrects the size on each `Resized` event. The correction is skipped while maximised.
 - **Edge/corner resizing.** Frameless GTK windows are not reliably hit-tested by the window manager,
   so `ResizeHandles.tsx` renders invisible 6px edge and 12px corner zones (plus a visible bottom-right
   grip) that call `startResizeDragging()`. That maps to `gtk_window_begin_resize_drag` on Linux and

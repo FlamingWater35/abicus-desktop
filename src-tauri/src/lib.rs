@@ -3,6 +3,9 @@ use std::sync::Mutex;
 use tauri::{Manager, RunEvent, WindowEvent};
 use tauri_plugin_window_state::StateFlags;
 
+mod aspect;
+#[cfg(target_os = "windows")]
+mod aspect_win;
 mod commands;
 mod platform;
 mod settings;
@@ -37,6 +40,7 @@ pub fn run() {
         .manage(AppState {
             settings: Mutex::new(early),
         })
+        .manage(aspect::AspectLock::new())
         .invoke_handler(tauri::generate_handler![
             commands::get_settings,
             commands::set_settings,
@@ -44,6 +48,7 @@ pub fn run() {
             commands::apply_global_shortcut,
             commands::set_safe_rendering,
             commands::request_close,
+            commands::set_window_chrome,
         ])
         .setup(|app| {
             let handle = app.handle().clone();
@@ -52,6 +57,13 @@ pub fn run() {
             commands::apply_window_settings(&handle, &current);
             shortcuts::apply(&handle, current.global_shortcut.as_deref()).ok();
 
+            // The window-state plugin may have restored a size from an older
+            // build; put it back on the calculator's ratio before it is shown.
+            if let Some(window) = handle.get_webview_window("main") {
+                aspect::install(&window);
+            }
+            aspect::normalize(&handle);
+
             if let Err(error) = tray::create(&handle) {
                 // A missing tray must never prevent the calculator from starting.
                 eprintln!("[abicus-desktop] tray unavailable: {error}");
@@ -59,8 +71,9 @@ pub fn run() {
 
             Ok(())
         })
-        .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
+        .on_window_event(|window, event| match event {
+            WindowEvent::Resized(size) => aspect::on_resized(window.app_handle(), *size),
+            WindowEvent::CloseRequested { api, .. } => {
                 let app = window.app_handle();
                 let behavior = app
                     .state::<AppState>()
@@ -76,6 +89,7 @@ pub fn run() {
                     app.exit(0);
                 }
             }
+            _ => {}
         })
         .build(tauri::generate_context!())
         .expect("error while building the Tauri application")

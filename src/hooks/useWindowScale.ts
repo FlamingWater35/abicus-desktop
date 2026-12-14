@@ -13,7 +13,7 @@ export interface WindowScaleController {
  * Measures the stage area and derives the calculator's scale.
  *
  * The calculator fills the stage edge to edge — the window keeps the
- * calculator's aspect ratio (see `useWindowAspect`), so the scale is the same on
+ * calculator's aspect ratio (see `src-tauri/src/aspect.rs`), so the scale is the same on
  * both axes and there is no letterboxing.
  *
  * Resize observations are coalesced into a `requestAnimationFrame` so a slow

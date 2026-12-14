@@ -15,11 +15,11 @@ import { useSettings } from "@/hooks/useSettings";
 import { useShellShortcuts } from "@/hooks/useShellShortcuts";
 import { useResolvedTheme } from "@/hooks/useTheme";
 import { useWindowScale } from "@/hooks/useWindowScale";
-import { useMaximized, useWindowAspect } from "@/hooks/useWindowState";
+import { useMaximized } from "@/hooks/useWindowState";
 import { NATIVE_TITLEBAR_HEIGHT, TITLEBAR_HEIGHT } from "@/lib/constants";
 import type { WindowPreset } from "@/lib/presets";
 import { presetHeight } from "@/lib/presets";
-import { copyText, minimizeWindow, requestClose, resizeTo, toggleMaximize } from "@/lib/window";
+import { copyText, minimizeWindow, requestClose, resizeTo, setWindowChrome, toggleMaximize } from "@/lib/window";
 
 const APP_VERSION = __APP_VERSION__;
 
@@ -45,9 +45,13 @@ export function DesktopShell() {
   const { containerRef, layout } = useWindowScale();
 
   // The OS frame replaces the custom header with a slim 28px strip, and the
-  // calculator owns the rest of the client area in both cases.
+  // calculator owns the rest of the client area in both cases. The native side
+  // needs that number to keep the window on the calculator's ratio.
   const chromeHeight = settings.nativeTitlebar ? NATIVE_TITLEBAR_HEIGHT : TITLEBAR_HEIGHT;
-  useWindowAspect(!maximized, chromeHeight);
+
+  useEffect(() => {
+    void setWindowChrome(chromeHeight);
+  }, [chromeHeight]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;

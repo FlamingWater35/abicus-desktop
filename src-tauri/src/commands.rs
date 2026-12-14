@@ -91,3 +91,11 @@ pub fn request_close(app: AppHandle, state: State<'_, AppState>) {
         app.exit(0);
     }
 }
+
+/// Reports the height of the shell header (32px custom, 28px with the OS frame)
+/// so the native aspect lock can size the window around the calculator rather
+/// than around the whole client area.
+#[tauri::command]
+pub fn set_window_chrome(app: AppHandle, height: f64) {
+    crate::aspect::set_chrome(&app, height);
+}

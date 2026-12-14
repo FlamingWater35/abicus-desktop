@@ -28,7 +28,7 @@ export function floorScale(value: number): number {
  *
  * The shell has exactly one behaviour: the calculator always scales with the
  * window and never reflows. There is no zoom and no expand mode — the window is
- * kept on the calculator's aspect ratio (see `useWindowAspect`), so `fit` is
+ * kept on the calculator's aspect ratio (see the native aspect lock in `src-tauri/src/aspect.rs`), so `fit` is
  * normally the same on both axes and nothing is letterboxed.
  *
  * The result is applied as a CSS `transform` on a fixed `BASE_SIZE` box, which

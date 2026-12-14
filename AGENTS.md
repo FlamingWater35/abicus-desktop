@@ -21,9 +21,10 @@ resize/scale behaviour, settings, tray, packaging.
 3. **Never zoom the webview, and never add a zoom control.** No `setZoom()`, no Tauri zoom APIs, no
    user-facing scale setting. The scale is a pure function of the window size in `src/lib/layout.ts`
    (`computeLayout`) and is applied as a CSS `transform` on `.stage__content`.
-4. **The window follows the calculator, not the other way round.** `useWindowAspect` corrects the
-   window to 416 : 616 (+32px title bar) once a resize settles. The calculator therefore always fills
-   the stage; any layout that leaves empty space beside it is a bug, not a feature.
+4. **The window follows the calculator, not the other way round.** `src-tauri/src/aspect.rs` corrects
+   every resize to 416 : 616 (+ header), and on Windows `aspect_win.rs` does it inside `WM_SIZING`,
+   i.e. *before* the window is resized. The calculator therefore always fills the stage; any layout
+   that leaves empty space beside it is a bug, not a feature.
 5. **All Tauri IPC goes through `src/lib/bridge.ts` / `src/lib/window.ts`.** They no-op when
    `isTauri` is false so `npm run dev` in a plain browser still works.
 6. **Settings have two definitions.** `src/lib/settings.ts` (`Settings`, `normalizeSettings`) and
@@ -61,7 +62,8 @@ resolve through `vite/upstream-assets.ts`.
 
 | You want to… | Touch |
 | --- | --- |
-| Change the fit-to-window math | `src/lib/layout.ts`; `src/hooks/useWindowScale.ts` measures, `useWindowAspect` keeps the window on the calculator's ratio |
+| Change the fit-to-window math | `src/lib/layout.ts`; `src/hooks/useWindowScale.ts` measures |
+| Change how the window keeps the calculator's ratio | `src-tauri/src/aspect.rs` (all platforms, on every `Resized`) and `src-tauri/src/aspect_win.rs` (`WM_SIZING` interception) |
 | Add a title bar control | `src/components/TitleBar.tsx` + `src/styles/shell.css`; wire the handler in `src/shell/DesktopShell.tsx` |
 | Add a setting | the two `Settings` schemas, `src/components/SettingsPopover.tsx`, and *if native* a command in `src-tauri/src/commands.rs` |
 | Change window behaviour (close, tray, decorations) | `src-tauri/src/lib.rs`, `commands.rs`, `tray.rs` |
@@ -102,7 +104,8 @@ npm run desktop        # manual: resize all 8 edges, settings, tray, close
 Manual checklist on a real desktop session:
 
 1. Drag every edge and corner; no flicker, no gaps, scale follows the window.
-2. After the drag settles the window snaps back to the calculator's ratio — no empty strip on any side.
+2. Drag a corner: the window keeps the calculator's ratio *during* the drag — no strip appears on any
+   side, and nothing moves when you let go.
 3. Double-click the title bar to maximise, then restore: still no letterboxing.
 4. Toggle *Native system titlebar*; window buttons hide and the WM frame returns.
 5. Copy the last result (button + `Ctrl+Shift+C`), verify clipboard contents.

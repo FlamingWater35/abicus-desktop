@@ -13,9 +13,10 @@ First release.
 - Single-webview Tauri v2 shell that mounts Digabi's Abicus unmodified from the
   `upstream/abicus` submodule — the calculator keeps its own math engine,
   keyboard handling and accessibility work.
-- One resize behaviour: the calculator scales with the window and the window is
-  kept on the calculator's aspect ratio, so the keys always reach the edges and
-  nothing is letterboxed. There is no zoom control and no reflow mode.
+- One resize behaviour: the calculator scales with the window and the window is kept on the
+  calculator's aspect ratio *while* you drag (Windows rewrites the rectangle inside `WM_SIZING`, other
+  platforms correct each resize event), so the keys always reach the edges, nothing is letterboxed and
+  the window never jumps afterwards. There is no zoom control and no reflow mode.
 - Undecorated 32 px title bar with drag region, scale readout, always-on-top,
   copy-last-result, theme switch, settings and window buttons.
 - Eight-direction resize handles that invoke `startResizeDragging`, fixing the
