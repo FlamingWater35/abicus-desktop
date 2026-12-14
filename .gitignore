@@ -28,3 +28,10 @@ Thumbs.db
 
 # Tauri app data written during local dev
 *.local
+.webview-data/
+
+# Scratch files from local debugging
+shot*.png
+app-window*.png
+run-trace.txt
+.skill-src/
