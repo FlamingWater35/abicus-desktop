@@ -1,0 +1,4 @@
+[submodule "upstream/abicus"]
+	path = upstream/abicus
+	url = https://github.com/digabi/abicus.git
+	branch = master
