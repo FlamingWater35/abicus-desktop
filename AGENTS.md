@@ -39,7 +39,10 @@ resize/scale behaviour, settings, tray, packaging.
 | Typecheck / lint gate | `npm run typecheck` |
 | Web bundle (Tailwind + fonts) | `npm run build` |
 | Run the native app | `npm run desktop` (Tauri dev, port 1420 fixed) |
-| Run it when the window refuses to open | `npm run desktop:windows` (builds into `%LOCALAPPDATA%`) |
+| Run it when the window refuses to open | `npm run dev:windows` (builds into `%LOCALAPPDATA%`) |
+| Linux build + window check | `npm run verify:linux` (`--release` for the production build) |
+| Portable package | `npm run portable -- <version>` / `npm run portable:linux -- <version>` |
+| Bump the version / write a changelog entry | `npm run set-version -- <version>`, `npm run changelog -- --version <v> --previous <tag>` |
 | Browser-only preview | `npm run dev` |
 | Rust check | `cd src-tauri && cargo check` |
 | Format / lint Rust | `cd src-tauri && cargo fmt --all && cargo clippy --all-targets` |
@@ -101,6 +104,26 @@ Manual checklist on a real desktop session:
 5. Quit with the ✕ and with the tray menu; confirm close behaviour setting is respected.
 6. Linux/Wayland only: check the always-on-top note, tray presence and safe-rendering toggle.
 
+Changes that touch Linux behaviour, bundling or the Rust side also need a real Linux run:
+
+```bash
+npm run verify:linux            # Xvfb + software GL: builds, launches, screenshots, asserts the window painted
+wsl -d Ubuntu -- bash -lc 'cd ~/abicus-desktop && bash scripts/verify-linux.sh'
+```
+
+## Releases
+
+- **Only a `v*` tag or a manual dispatch publishes.** `ci.yml` runs on pushes and pull requests and
+  never releases; `release.yml` runs on tags and on `workflow_dispatch` with an optional version input.
+- **Never bump versions by hand** in one file only: `npm run set-version -- X.Y.Z` writes
+  `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml` and `Cargo.lock` together.
+- **`CHANGELOG.md` is generated** by `scripts/changelog.mjs` from the commits since the previous tag,
+  grouped into Added/Fixed/Changed/Maintenance. The hand-written `1.0.0` entry is reused when it already
+  exists, so the first release keeps its curated text.
+- **Portable builds are part of every release**: `scripts/package-portable.ps1` (Windows zip) and
+  `scripts/package-portable.sh` (Linux tarball). They are plain directories, no installer.
+- `dist/artifacts/` and `release-notes.md` are build outputs of the release job — never commit them.
+
 ## Upstream sync
 
 ```bash
@@ -127,7 +150,7 @@ variables used by `src/styles/abicus.css`, and the `__GIT_REF__` define in `vite
 - **The window may not open from this folder.** When the debug executable lives under a synced or
   ACL-restricted directory (a synced `Documents` folder, or an agent sandbox), `tauri dev` dies with
   `Failed to setup app: Access is denied. (os error 5)` while WebView2 creates the window. Build
-  outside the repository instead: `npm run desktop:windows` (`scripts/dev-windows.ps1` sets
+  outside the repository instead: `npm run dev:windows` (`scripts/dev-windows.ps1` sets
   `CARGO_TARGET_DIR` to `%LOCALAPPDATA%\abicus-desktop-target`). Release builds are unaffected.
 - Native builds need MSVC + WebView2 on Windows and `libwebkit2gtk-4.1-dev` on Linux.
 

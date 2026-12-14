@@ -45,8 +45,10 @@ chrome and triggers resize feedback loops on WebKitGTK; it is deliberately not u
 git submodule update --init --recursive   # fetch upstream Abicus
 npm install
 npm run desktop                           # tauri dev (native window, hot reload)
+npm run dev:windows                       # same, for a synced/ACL-restricted checkout (builds into %LOCALAPPDATA%)
 npm run dev                               # browser-only preview at 127.0.0.1:1420
 npm run bundle                            # native installers into src-tauri/target/release/bundle
+npm run verify:linux                      # build + launch + screenshot check on Linux (see below)
 ```
 
 ### Requirements
@@ -158,14 +160,55 @@ which keeps WebKitGTK from stuttering during a drag.
 | Tray | Notification area | `libayatana-appindicator` / StatusNotifierItem; missing tray never blocks startup |
 | Pinch zoom | Disabled by the shell | WebKitGTK zoom gestures are intercepted (`Ctrl`+wheel handler) |
 
-## Packaging
+## Releases and packaging
 
-`npm run bundle` produces `.msi` and NSIS `.exe` on Windows, and `.AppImage`, `.deb` and `.rpm` on
-Linux. `.github/workflows/release.yml` runs both hosts on every `v*` tag and attaches the artifacts to
-a draft release.
+Releases are cut from tags — pushing `v1.0.0` publishes `1.0.0`, and the workflow can also be started
+by hand with a version input (empty input = next patch after the newest tag). Ordinary pushes to `main`
+never publish; they only run CI. `.github/workflows/release.yml` has three stages:
+
+1. **version** — resolves the version from the pushed tag, the dispatch input, or the newest tag + 1
+   (`1.0.0` when nothing is tagged yet), and refuses to reuse an existing tag.
+2. **windows / linux** — build `msi` + `nsis` and `appimage` + `deb` + `rpm`, then package the
+   no-installer build: a zipped folder on Windows (`scripts/package-portable.ps1`) and a tarball on
+   Linux (`scripts/package-portable.sh`).
+3. **release** — writes the new `CHANGELOG.md` section from the commits since the previous tag
+   (`scripts/changelog.mjs`), stamps the version into `package.json`, `tauri.conf.json`, `Cargo.toml`,
+   `Cargo.lock` and `package-lock.json` (`scripts/set-version.mjs`), commits `chore(release): vX.Y.Z`,
+   tags it, pushes, and publishes the GitHub release with every asset plus `SHA256SUMS.txt`.
+
+| Platform | Assets |
+| --- | --- |
+| Windows | `.msi`, NSIS `.exe`, `AbicusDesktop_<ver>_windows-x64_portable.zip` |
+| Linux | `.AppImage`, `.deb`, `.rpm`, `abicus-desktop_<ver>_linux-x64_portable.tar.gz` |
+
+Doing it by hand is the same three scripts:
+
+```bash
+npm run set-version -- 1.1.0
+npm run changelog -- --version 1.1.0 --previous v1.0.0
+npm run portable -- 1.1.0          # Windows zip; npm run portable:linux -- 1.1.0 on Linux
+```
 
 `flatpak/fi.abicus.desktop.yml` is an optional from-source manifest for local builds; it is
 deliberately not Flathub-shaped because it runs `npm ci` and `cargo build` inside the sandbox.
+
+## Verifying on Linux
+
+`npm run verify:linux` (`scripts/verify-linux.sh`, add `--release` for the production build) checks the
+GTK/WebKitGTK toolchain, builds the frontend and the Rust binary, launches the app on a private Xvfb
+display with software GL, waits for the window, screenshots it and fails unless the window is at least
+400 × 600 **and** actually painted.
+
+On Windows the same check runs inside WSL:
+
+```bash
+wsl -d Ubuntu -- bash -lc 'cd ~/abicus-desktop && bash scripts/verify-linux.sh'
+```
+
+Validated: Ubuntu 26.04 on WSL2, WebKitGTK 2.52.6, window 430 × 660, 1 484 unique colours in the
+capture — the keypad, title bar and scale pill all render.
+
+![Abicus Desktop on Linux, rendered under Xvfb with software GL](docs/screenshot-linux.png)
 
 ## Syncing upstream
 
@@ -183,7 +226,7 @@ and the selectors in `src/styles/abicus.css` — never patch files under `upstre
   Vite config uses `strictPort`, so a stale port-1420 process will break startup.
 - **`Failed to setup app: Access is denied. (os error 5)` on Windows** — WebView2 cannot create the
   window when the debug executable lives under a synced or ACL-restricted folder (a synced `Documents`
-  directory, an agent sandbox). Run `npm run desktop:windows` instead: it builds into
+  directory, an agent sandbox). Run `npm run dev:windows` instead: it builds into
   `%LOCALAPPDATA%\abicus-desktop-target` and works from any checkout. Installed builds are unaffected.
 - **Missing font metrics** — Abicus references `/src/assets/fonts/*` by absolute URL; `vite/upstream-assets.ts`
   serves those in dev and emits them into `dist` on build.
