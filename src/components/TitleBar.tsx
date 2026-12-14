@@ -1,24 +1,18 @@
 import { formatPercent } from "@/lib/layout";
-import { modeLabel } from "@/lib/settings";
-import type { ResizeMode } from "@/lib/settings";
-import { AppIcon, CloseIcon, CopyIcon, GearIcon, MinimizeIcon, ModeIcon, PinIcon } from "./icons";
+import { AppIcon, CloseIcon, CopyIcon, GearIcon, MinimizeIcon, PinIcon } from "./icons";
 import { ScalePill } from "./ScalePill";
 
 interface TitleBarProps {
-  mode: ResizeMode;
   scale: number;
   pinned: boolean;
   canCopy: boolean;
   nativeTitlebar: boolean;
-  onCycleMode(): void;
   onTogglePin(): void;
   onCopyResult(): void;
   onOpenSettings(): void;
   onMinimize(): void;
   onRequestClose(): void;
   onToggleMaximize(): void;
-  onResetScale(): void;
-  onNudgeScale(direction: 1 | -1): void;
 }
 
 /**
@@ -29,20 +23,16 @@ interface TitleBarProps {
  * the far-right window buttons disappear when the OS draws the title bar.
  */
 export function TitleBar({
-  mode,
   scale,
   pinned,
   canCopy,
   nativeTitlebar,
-  onCycleMode,
   onTogglePin,
   onCopyResult,
   onOpenSettings,
   onMinimize,
   onRequestClose,
   onToggleMaximize,
-  onResetScale,
-  onNudgeScale,
 }: TitleBarProps) {
   return (
     <header
@@ -62,7 +52,7 @@ export function TitleBar({
         </span>
       </div>
 
-      <ScalePill scale={scale} onReset={onResetScale} onNudge={onNudgeScale} />
+      <ScalePill scale={scale} />
 
       <div className="titlebar__spacer" data-tauri-drag-region />
 
@@ -72,21 +62,10 @@ export function TitleBar({
           className="tb-btn"
           data-active={pinned}
           onClick={onTogglePin}
-          title={pinned ? "Always on top — click to disable" : "Keep this window on top (📌)"}
+          title={pinned ? "Always on top — click to disable" : "Keep this window on top"}
           aria-pressed={pinned}
         >
           <PinIcon />
-        </button>
-
-        <button
-          type="button"
-          className="tb-btn"
-          data-active={mode === "expand"}
-          onClick={onCycleMode}
-          title={`${modeLabel(mode)} mode — click to switch resize behaviour (⤢)`}
-          aria-pressed={mode === "expand"}
-        >
-          <ModeIcon expand={mode === "expand"} />
         </button>
 
         <button
@@ -121,7 +100,7 @@ export function TitleBar({
         </div>
       )}
 
-      <span className="sr-only">{formatPercent(scale)} zoom</span>
+      <span className="sr-only">{formatPercent(scale)} scale</span>
     </header>
   );
 }

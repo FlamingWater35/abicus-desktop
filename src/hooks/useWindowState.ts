@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { BASE_SIZE } from "@/lib/constants";
 import { currentInnerSize, isMaximized, resizeTo } from "@/lib/window";
 
 /** Tracks the maximized state so the shell can drop its rounded corners. */
@@ -25,14 +26,23 @@ export function useMaximized(): boolean {
   return maximized;
 }
 
+/** The calculator's aspect ratio; the window is kept on it. */
+const ASPECT = BASE_SIZE.width / BASE_SIZE.height;
+
 /**
- * Keeps the window's content box near a fixed aspect ratio.
+ * Keeps the window on the calculator's aspect ratio.
+ *
+ * The calculator only ever scales (it never reflows and there is no zoom), so a
+ * window with a different ratio would letterbox the calculator. The window size
+ * is therefore corrected to match the calculator's shape, which means the keys
+ * always reach the edges.
  *
  * Deliberately not a per-frame constraint: fighting the window manager while
  * the user drags produces visible jitter on both WebView2 and WebKitGTK. The
- * ratio is corrected once the drag settles.
+ * ratio is corrected once the drag settles (and once on startup, because the
+ * saved window state may predate this rule).
  */
-export function useAspectLock(enabled: boolean, aspect: number, chromeHeight: number): void {
+export function useWindowAspect(enabled: boolean, chromeHeight: number): void {
   const lastSnap = useRef(0);
 
   useEffect(() => {
@@ -46,15 +56,14 @@ export function useAspectLock(enabled: boolean, aspect: number, chromeHeight: nu
       const size = await currentInnerSize();
       if (!alive || !size) return;
 
-      const contentWidth = size.width;
       const contentHeight = size.height - chromeHeight;
-      if (contentWidth < 40 || contentHeight < 40) return;
+      if (size.width < 40 || contentHeight < 40) return;
 
-      const targetHeight = contentWidth / aspect + chromeHeight;
+      const targetHeight = Math.round(size.width / ASPECT) + chromeHeight;
       if (Math.abs(targetHeight - size.height) < 6) return;
 
       lastSnap.current = Date.now();
-      await resizeTo(contentWidth, targetHeight);
+      await resizeTo(size.width, targetHeight);
     };
 
     const onResize = () => {
@@ -62,11 +71,13 @@ export function useAspectLock(enabled: boolean, aspect: number, chromeHeight: nu
       timer = window.setTimeout(() => void snap(), 180);
     };
 
+    // Startup: window-state restores whatever was saved last time.
+    timer = window.setTimeout(() => void snap(), 400);
     window.addEventListener("resize", onResize);
     return () => {
       alive = false;
       window.clearTimeout(timer);
       window.removeEventListener("resize", onResize);
     };
-  }, [enabled, aspect, chromeHeight]);
+  }, [enabled, chromeHeight]);
 }

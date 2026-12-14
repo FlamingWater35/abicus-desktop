@@ -1,21 +1,18 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
-import { DEFAULT_SHORTCUT, OPACITY_LIMITS, UI_SCALE_LIMITS } from "@/lib/constants";
+import { DEFAULT_SHORTCUT, OPACITY_LIMITS } from "@/lib/constants";
 import { applyGlobalShortcut, setSafeRendering } from "@/lib/bridge";
 import { formatPercent } from "@/lib/layout";
 import type { PlatformInfo } from "@/lib/platform";
-import { WINDOW_PRESETS } from "@/lib/presets";
+import { WINDOW_PRESETS, presetHeight } from "@/lib/presets";
 import type { WindowPreset } from "@/lib/presets";
-import type { CloseBehavior, ResizeMode, Settings, ThemePreference } from "@/lib/settings";
-import { modeDescription } from "@/lib/settings";
+import type { CloseBehavior, Settings, ThemePreference } from "@/lib/settings";
 
 interface SettingsPopoverProps {
   open: boolean;
   settings: Settings;
   platform: PlatformInfo;
-  /** Current effective zoom, shown in the scaling section. */
-  scale: number;
   appVersion: string;
   upstreamRef: string;
   update(patch: Partial<Settings>): void;
@@ -25,12 +22,6 @@ interface SettingsPopoverProps {
   /** Fires the restart hint after the safe-rendering flag is written. */
   onSafeRenderingChanged(requiresRestart: boolean): void;
 }
-
-const RESIZE_OPTIONS: ReadonlyArray<{ value: ResizeMode; label: string; title: string }> = [
-  { value: "scale", label: "Scale", title: "Scale the whole calculator with the window" },
-  { value: "expand", label: "Expand", title: "Keep the keypad, grow the display area" },
-  { value: "manual", label: "Manual", title: "Fixed zoom, scroll when the window is small" },
-];
 
 const THEME_OPTIONS: ReadonlyArray<{ value: ThemePreference; label: string }> = [
   { value: "system", label: "System" },
@@ -182,7 +173,6 @@ export function SettingsPopover({
   open,
   settings,
   platform,
-  scale,
   appVersion,
   upstreamRef,
   update,
@@ -296,7 +286,7 @@ export function SettingsPopover({
                 key={preset.id}
                 type="button"
                 className="btn presets__button"
-                title={`${preset.label} — ${preset.hint}`}
+                title={`${preset.label} — ${preset.width} × ${presetHeight(preset.width)}`}
                 onClick={() => onApplyPreset(preset)}
               >
                 {preset.label}
@@ -306,48 +296,10 @@ export function SettingsPopover({
         </div>
 
         <div className="section">
-          <h3 className="section__title">Scaling &amp; layout</h3>
-
-          <Row label="Resize behaviour" hint={modeDescription(settings.resizeMode)}>
-            <Segmented value={settings.resizeMode} options={RESIZE_OPTIONS} label="Resize behaviour" onChange={next => update({ resizeMode: next })} />
-          </Row>
-
-          <Row label="UI scale" hint={`Effective zoom ${formatPercent(scale)}`} htmlFor="setting-ui-scale">
-            <Slider
-              id="setting-ui-scale"
-              value={settings.uiScale}
-              min={UI_SCALE_LIMITS.min}
-              max={UI_SCALE_LIMITS.max}
-              step={0.05}
-              display={formatPercent(settings.uiScale)}
-              onChange={next => update({ uiScale: next })}
-            />
-          </Row>
-
-          <Row label="Lock aspect ratio" hint="Corrects the ratio once a resize settles." htmlFor="setting-aspect">
-            <Switch
-              id="setting-aspect"
-              label="Lock aspect ratio"
-              checked={settings.lockAspect}
-              onChange={next => update({ lockAspect: next })}
-            />
-          </Row>
-        </div>
-
-        <div className="section">
           <h3 className="section__title">Appearance &amp; shortcuts</h3>
 
           <Row label="Theme" hint="Abicus itself stays light; this styles the shell.">
             <Segmented value={settings.theme} options={THEME_OPTIONS} label="Theme" onChange={next => update({ theme: next })} />
-          </Row>
-
-          <Row label="Show result tape" htmlFor="setting-tape">
-            <Switch
-              id="setting-tape"
-              label="Show result tape"
-              checked={settings.showTape}
-              onChange={next => update({ showTape: next })}
-            />
           </Row>
 
           <Row label="Summon shortcut" hint="Global; registered by the OS window manager." htmlFor="setting-shortcut">

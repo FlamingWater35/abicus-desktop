@@ -12,11 +12,11 @@
     <p>
       Abicus Desktop wraps the Abicus scientific calculator in a Tauri window.
       The calculator itself is the upstream Digabi Abicus web app; this shell adds
-      reliable edge and corner resizing on Linux, proportional or expandable
-      layouts, always-on-top, adjustable window opacity, a result tape and a tray
-      icon.
+      reliable edge and corner resizing on Linux, a window that stays on the
+      calculator's aspect ratio, always-on-top, adjustable window opacity and a
+      tray icon.
     </p>
-    <p>Keyboard: Ctrl+= / Ctrl+- zoom, Ctrl+Shift+C copies the last result.</p>
+    <p>Keyboard: Ctrl+Shift+C copies the last result, Esc closes the settings.</p>
   </description>
 
   <launchable type="desktop-id">fi.abicus.desktop.desktop</launchable>
@@ -28,9 +28,9 @@
   <content_rating type="oars-1.1" />
 
   <releases>
-    <release version="0.1.0" date="2026-12-14">
+    <release version="1.0.0" date="2026-12-14">
       <description>
-        <p>First release: resize engine, scalable and expandable layouts, settings, tray and packaging.</p>
+        <p>First release: resize engine with aspect-locked scaling, settings, tray and packaging.</p>
       </description>
     </release>
   </releases>

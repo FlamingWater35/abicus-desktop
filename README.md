@@ -5,14 +5,14 @@ MIT-licensed scientific calculator by Digabi — built with **Tauri v2** for **W
 
 The calculator is not reimplemented. It is pulled in unmodified as a git submodule and mounted inside
 a single webview; this repository only adds the native window behaviour a web app cannot provide:
-reliable edge/corner resizing, proportional or expandable layouts, always-on-top, adjustable opacity,
-a result tape and a tray icon.
+reliable edge/corner resizing, a window that stays on the calculator's aspect ratio, always-on-top,
+adjustable opacity and a tray icon.
 
-![Abicus Desktop, 100% scale, 430 × 660](docs/screenshot.png)
+![Abicus Desktop, 100% scale, 416 × 648](docs/screenshot.png)
 
 ```
 ┌──────────────────────────────────────────────┐
-│ ▣ Abicus      100%        📌 ⤢ 📋 ⚙   — ✕   │  32px shell chrome (native 1:1 DPI)
+│ ▣ Abicus      100%          📌 📋 ⚙   — ✕   │  32px shell chrome (native 1:1 DPI)
 ├──────────────────────────────────────────────┤
 │ ┌──────────────────────────────────────────┐ │
 │ │ 123,5                                    │ │  unscaled stage — the Abicus
@@ -35,9 +35,13 @@ webview keeps Windows (WebView2) and Linux (WebKitGTK) behaviour identical.
 `ErrorBoundary`, `main.css`) and upstream updates arrive with one command. No upstream file is ever
 edited.
 
-**CSS transform scaling, not `webview.setZoom()`.** Zoom is applied to a fixed-size content box
-(`transform: scale()`), leaving the title bar and menus crisp at native DPI. `setZoom()` shrinks the
+**CSS transform scaling, not `webview.setZoom()`.** The calculator is a fixed-size content box with a
+`transform: scale()`, leaving the title bar and menus crisp at native DPI. `setZoom()` shrinks the
 chrome and triggers resize feedback loops on WebKitGTK; it is deliberately not used.
+
+**One behaviour: it scales.** There is no zoom control and no reflow mode. The calculator is either
+bigger or smaller, so the window is kept on its aspect ratio (416 : 616 plus the title bar) and the
+keys always reach the edges — resizing the window is the only way to change the size.
 
 ## Quick start
 
@@ -69,11 +73,10 @@ abicus-desktop/
 │   ├── shell/
 │   │   └── DesktopShell.tsx  # composition root: chrome + scaled Abicus stage
 │   ├── components/
-│   │   ├── TitleBar.tsx      # 32px header: brand, scale pill, pin/mode/copy/settings, window buttons
+│   │   ├── TitleBar.tsx      # 32px header: brand, scale readout, pin/copy/settings, window buttons
 │   │   ├── ResizeHandles.tsx # 8-direction edge/corner hit zones (the Linux fix)
 │   │   ├── SettingsPopover.tsx
 │   │   ├── ScalePill.tsx
-│   │   ├── Tape.tsx          # optional result history
 │   │   └── ResultBridge.tsx  # mirrors calculator answers into the shell store
 │   ├── hooks/                # useSettings, useWindowScale, usePlatform, useShellShortcuts, …
 │   ├── lib/                  # pure logic: layout math, settings schema, Tauri bridge, presets
@@ -96,17 +99,19 @@ abicus-desktop/
 ## The resizing and scaling model
 
 The calculator's natural box is **416 × 616** logical pixels (5 columns × 8 rows of 48px keys, 8px
-gaps, a 128px screen and 16px page padding). `computeLayout()` in `src/lib/layout.ts` turns that
-reference plus the measured stage area into a scale and two boxes:
+gaps, a 128px screen and 16px page padding). `computeLayout()` in `src/lib/layout.ts` fits that box
+into the measured stage area:
 
-| Mode | Behaviour | Extra height goes to | Extra width goes to |
-| --- | --- | --- | --- |
-| **Scale** (default) | `scale = clamp(min(w/416, h/616) · zoom, 0.4, 3)` — the whole calculator grows like a widget | the calculator | the calculator |
-| **Expand** | Zoom is locked; the content box grows to `availableHeight / zoom` | the display area (the only flexible part of the upstream layout) | the tape panel |
-| **Manual** | Zoom is locked and the content keeps its base size | scrolls | scrolls |
+```text
+scale = clamp(min(width / 416, height / 616), 0.4, 3)
+```
 
-Two ergonomics that make it feel native:
+That is the whole model. The calculator never reflows, never scrolls and never zooms: it only gets
+bigger or smaller, and the window is kept on its shape so nothing ends up letterboxed.
 
+- **The window follows the calculator.** After a resize settles (180ms quiet period), the window height
+  is corrected to `width / (416/616) + 32` — the title bar is the only fixed chrome. The correction is
+  skipped while maximised, and it never fights the window manager frame-by-frame.
 - **Edge/corner resizing.** Frameless GTK windows are not reliably hit-tested by the window manager,
   so `ResizeHandles.tsx` renders invisible 6px edge and 12px corner zones (plus a visible bottom-right
   grip) that call `startResizeDragging()`. That maps to `gtk_window_begin_resize_drag` on Linux and
@@ -121,14 +126,11 @@ which keeps WebKitGTK from stuttering during a drag.
 
 | Area | Control | Action |
 | --- | --- | --- |
-| Title bar | Scale pill | Click → reset to 100%, scroll → ±5% |
+| Title bar | Scale pill | Read-only: the current fit (resize the window to change it) |
 | Title bar | 📌 | Always on top |
-| Title bar | ⤢ | Toggle Scale ↔ Expand |
 | Title bar | 📋 | Copy the last result (`Ctrl+Shift+C`) |
 | Title bar | ⚙ | Settings popover |
 | Title bar | Double-click (custom chrome) | Maximise / restore |
-| Anywhere | `Ctrl` `+` / `-` / `0` | Zoom in / out / reset |
-| Anywhere | `Ctrl` + wheel | Step zoom (also swallows WebKitGTK pinch-zoom) |
 | Anywhere | `Ctrl+Shift+C` | Copy the last result |
 | Anywhere | `Esc` | Close the settings popover |
 | Global | `Ctrl+Alt+A` (configurable) | Summon / hide the window |
@@ -137,16 +139,13 @@ which keeps WebKitGTK from stuttering during a drag.
 
 | Setting | Default | Effect | Notes |
 | --- | --- | --- | --- |
-| Resize behaviour | Scale | See the table above | Expand is the "workspace" feel |
-| UI scale | 100% | Zoom preference, 60–200% | Multiplied into the fit in Scale mode |
-| Lock aspect ratio | off | Re-snaps to 416:616 after a drag settles | Never fights the WM frame-by-frame |
+| Window size presets | — | Mini / Standard / Large (320 / 430 / 720 wide) | Height follows the aspect ratio |
 | Always on top | off | `setAlwaysOnTop` | Wayland compositors may ignore it; the UI says so |
 | Window opacity | 100% | Shell alpha over a transparent window, 60–100% | Needs a compositor on Linux |
 | Native system titlebar | off | `decorations: true` | For tiling WMs / purists |
 | Remember size & position | on | `tauri-plugin-window-state` | Stored per monitor layout |
 | Close button | Quit | Quit vs. minimise to tray | Also applies to the OS close button |
 | Theme | System | Light/dark shell chrome | Abicus itself stays light |
-| Result tape | off | History panel | Absorbs width in Expand mode |
 | Summon shortcut | `Ctrl+Alt+A` | Global hotkey | Wayland needs the XDG GlobalShortcuts portal |
 | Safe rendering mode | off | `WEBKIT_DISABLE_DMABUF_RENDERER=1` at next start | NVIDIA + Wayland flicker/crashes |
 
@@ -158,7 +157,7 @@ which keeps WebKitGTK from stuttering during a drag.
 | Always on top | Native | Works on X11; Wayland may ignore it — detected and surfaced in the UI |
 | Opacity | Transparent window + composited WebView2 | Compositor dependent; artifacts are guarded by the safe-rendering flag |
 | Tray | Notification area | `libayatana-appindicator` / StatusNotifierItem; missing tray never blocks startup |
-| Pinch zoom | Disabled by the shell | WebKitGTK zoom gestures are intercepted (`Ctrl`+wheel handler) |
+| Pinch zoom | Disabled by the shell | WebKitGTK zoom gestures are swallowed (`Ctrl`+wheel handler) |
 
 ## Releases and packaging
 
@@ -205,8 +204,8 @@ On Windows the same check runs inside WSL:
 wsl -d Ubuntu -- bash -lc 'cd ~/abicus-desktop && bash scripts/verify-linux.sh'
 ```
 
-Validated: Ubuntu 26.04 on WSL2, WebKitGTK 2.52.6, window 430 × 660, 1 484 unique colours in the
-capture — the keypad, title bar and scale pill all render.
+Validated: Ubuntu 26.04 on WSL2, WebKitGTK 2.52.6, window 416 × 648, 1 473 unique colours in the
+capture — the keypad, title bar and scale readout all render, and the calculator fills the window.
 
 ![Abicus Desktop on Linux, rendered under Xvfb with software GL](docs/screenshot-linux.png)
 

@@ -1,18 +1,30 @@
+import { BASE_SIZE, TITLEBAR_HEIGHT } from "./constants";
+
 export interface WindowPreset {
   id: string;
   label: string;
-  hint: string;
+  /** Inner width in logical pixels; the height follows the calculator's ratio. */
   width: number;
-  height: number;
+}
+
+/** The calculator's aspect ratio, used to derive the window height. */
+const ASPECT = BASE_SIZE.width / BASE_SIZE.height;
+
+/**
+ * Inner height that keeps the calculator's shape for `width`, including the
+ * 32px shell title bar (the calculator then fills the remaining area exactly).
+ */
+export function presetHeight(width: number): number {
+  return Math.round(width / ASPECT) + TITLEBAR_HEIGHT;
 }
 
 /**
- * Presets are logical pixels of the *inner* window size.
- * "Tall Tape" is wide enough to make the history panel useful in expand mode.
+ * Presets are logical pixels of the *inner* window size. Only the width is
+ * given: the window is always kept on the calculator's ratio, so a preset is
+ * really "how wide should the calculator be".
  */
 export const WINDOW_PRESETS: readonly WindowPreset[] = [
-  { id: "mini", label: "Mini", hint: "300 × 430", width: 300, height: 430 },
-  { id: "standard", label: "Standard", hint: "420 × 700", width: 420, height: 700 },
-  { id: "large", label: "Large", hint: "640 × 900", width: 640, height: 900 },
-  { id: "tape", label: "Tall Tape", hint: "820 × 760", width: 820, height: 760 },
+  { id: "mini", label: "Mini", width: 320 },
+  { id: "standard", label: "Standard", width: 430 },
+  { id: "large", label: "Large", width: 720 },
 ];

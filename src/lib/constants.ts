@@ -17,15 +17,23 @@ export const WINDOW_LABEL = "main";
  */
 export const BASE_SIZE = { width: 416, height: 616 } as const;
 
-export const MIN_WINDOW = { width: 280, height: 380 } as const;
+/** The calculator's aspect ratio; the window is kept on it. */
 
-export const SCALE_LIMITS = { min: 0.4, max: 3, step: 0.05 } as const;
-export const UI_SCALE_LIMITS = { min: 0.6, max: 2 } as const;
+/**
+ * Bounds for the fit-to-window scale. The scale is derived from the window, not
+ * chosen by the user: there is no zoom control and the window is kept on the
+ * calculator's aspect ratio, so these only guard against absurd sizes.
+ */
+export const SCALE_LIMITS = { min: 0.4, max: 3 } as const;
 export const OPACITY_LIMITS = { min: 0.6, max: 1 } as const;
 
+/** Height of the custom shell header (`.titlebar` in `src/styles/shell.css`). */
 export const TITLEBAR_HEIGHT = 32;
+/**
+ * Height of the slim header kept when the OS draws the frame
+ * (`.titlebar[data-native="true"]`). Used for the aspect correction.
+ */
+export const NATIVE_TITLEBAR_HEIGHT = 28;
 
 /** Accelerator format understood by `tauri-plugin-global-shortcut`. */
 export const DEFAULT_SHORTCUT = "Ctrl+Alt+A";
-
-export const TAPE_LIMIT = 100;

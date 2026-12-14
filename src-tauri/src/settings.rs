@@ -11,8 +11,6 @@ pub const IDENTIFIER: &str = "fi.abicus.desktop";
 /// Presence of this file disables the WebKitGTK DMABUF renderer on the next start.
 pub const SAFE_RENDERING_FLAG: &str = "safe-rendering.flag";
 
-pub const MIN_UI_SCALE: f64 = 0.6;
-pub const MAX_UI_SCALE: f64 = 2.0;
 pub const MIN_OPACITY: f64 = 0.6;
 pub const MAX_OPACITY: f64 = 1.0;
 
@@ -21,16 +19,12 @@ pub const MAX_OPACITY: f64 = 1.0;
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     pub version: u32,
-    pub resize_mode: String,
-    pub ui_scale: f64,
-    pub lock_aspect: bool,
     pub always_on_top: bool,
     pub opacity: f64,
     pub native_titlebar: bool,
     pub remember_bounds: bool,
     pub close_behavior: String,
     pub theme: String,
-    pub show_tape: bool,
     pub global_shortcut: Option<String>,
     pub safe_rendering: bool,
 }
@@ -39,16 +33,12 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             version: 1,
-            resize_mode: "scale".into(),
-            ui_scale: 1.0,
-            lock_aspect: false,
             always_on_top: false,
             opacity: 1.0,
             native_titlebar: false,
             remember_bounds: true,
             close_behavior: "quit".into(),
             theme: "system".into(),
-            show_tape: false,
             global_shortcut: Some("ctrl+alt+a".into()),
             safe_rendering: false,
         }
@@ -59,16 +49,12 @@ impl Settings {
     /// Defensive normalisation: the JSON file is user-editable.
     pub fn sanitized(mut self) -> Self {
         self.version = 1;
-        if !matches!(self.resize_mode.as_str(), "scale" | "expand" | "manual") {
-            self.resize_mode = "scale".into();
-        }
         if !matches!(self.close_behavior.as_str(), "quit" | "tray") {
             self.close_behavior = "quit".into();
         }
         if !matches!(self.theme.as_str(), "system" | "light" | "dark") {
             self.theme = "system".into();
         }
-        self.ui_scale = self.ui_scale.clamp(MIN_UI_SCALE, MAX_UI_SCALE);
         self.opacity = self.opacity.clamp(MIN_OPACITY, MAX_OPACITY);
         if let Some(shortcut) = self.global_shortcut.as_ref() {
             if shortcut.trim().is_empty() {

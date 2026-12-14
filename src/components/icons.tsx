@@ -52,28 +52,6 @@ export function PinIcon(props: IconProps) {
   );
 }
 
-export function ModeIcon({ expand, ...props }: IconProps & { expand: boolean }) {
-  return (
-    <svg {...base(props)}>
-      {expand ? (
-        <>
-          <path d="M4 9V4h5" />
-          <path d="M20 15v5h-5" />
-          <path d="M4 4l6 6" />
-          <path d="M20 20l-6-6" />
-        </>
-      ) : (
-        <>
-          <path d="M4 4h6v6H4z" />
-          <path d="M14 4h6v6h-6z" />
-          <path d="M4 14h6v6H4z" />
-          <path d="M14 14h6v6h-6z" />
-        </>
-      )}
-    </svg>
-  );
-}
-
 export function CopyIcon(props: IconProps) {
   return (
     <svg {...base(props)}>

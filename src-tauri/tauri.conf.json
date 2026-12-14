@@ -15,10 +15,10 @@
       {
         "label": "main",
         "title": "Abicus",
-        "width": 430,
-        "height": 660,
+        "width": 416,
+        "height": 648,
         "minWidth": 280,
-        "minHeight": 380,
+        "minHeight": 447,
         "center": true,
         "resizable": true,
         "maximizable": true,
@@ -38,7 +38,7 @@
     "targets": ["msi", "nsis", "deb", "rpm", "appimage"],
     "category": "Utility",
     "shortDescription": "Lightweight desktop shell for Abicus",
-    "longDescription": "Abicus Desktop wraps the Abicus scientific calculator in a native Tauri window with reliable edge resizing, proportional or expandable layouts, always-on-top, adjustable opacity, a result tape and a tray icon.",
+    "longDescription": "Abicus Desktop wraps the Abicus scientific calculator in a native Tauri window with reliable edge resizing, a window that stays on the calculator's aspect ratio, always-on-top, adjustable opacity and a tray icon.",
     "copyright": "MIT licensed. Abicus © Digabi.",
     "icon": [
       "icons/32x32.png",

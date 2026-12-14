@@ -18,16 +18,20 @@ resize/scale behaviour, settings, tray, packaging.
    aliases, React composition and CSS overrides (`src/styles/abicus.css`).
 2. **One webview.** Do not add child webviews or a second window; the whole design depends on a single
    surface for crisp, synchronised resizing on WebView2 and WebKitGTK.
-3. **Never zoom the webview.** No `setZoom()`, no Tauri zoom APIs. Zoom lives entirely in
-   `src/lib/layout.ts` (`computeLayout`) and is applied as a CSS `transform` on `.stage__content`.
-4. **All Tauri IPC goes through `src/lib/bridge.ts` / `src/lib/window.ts`.** They no-op when
+3. **Never zoom the webview, and never add a zoom control.** No `setZoom()`, no Tauri zoom APIs, no
+   user-facing scale setting. The scale is a pure function of the window size in `src/lib/layout.ts`
+   (`computeLayout`) and is applied as a CSS `transform` on `.stage__content`.
+4. **The window follows the calculator, not the other way round.** `useWindowAspect` corrects the
+   window to 416 : 616 (+32px title bar) once a resize settles. The calculator therefore always fills
+   the stage; any layout that leaves empty space beside it is a bug, not a feature.
+5. **All Tauri IPC goes through `src/lib/bridge.ts` / `src/lib/window.ts`.** They no-op when
    `isTauri` is false so `npm run dev` in a plain browser still works.
-5. **Settings have two definitions.** `src/lib/settings.ts` (`Settings`, `normalizeSettings`) and
+6. **Settings have two definitions.** `src/lib/settings.ts` (`Settings`, `normalizeSettings`) and
    `src-tauri/src/settings.rs` (`Settings`, `sanitized`). Change both, keep `serde(rename_all =
    "camelCase")`, and keep defaults identical to `DEFAULT_SETTINGS`.
-6. **New JS → native window call = new capability entry** in `src-tauri/capabilities/default.json`.
+7. **New JS → native window call = new capability entry** in `src-tauri/capabilities/default.json`.
    Missing permissions fail at runtime, not at build time.
-7. **No opaque backgrounds** on `html`/`body`: the window is transparent so the opacity setting can
+8. **No opaque backgrounds** on `html`/`body`: the window is transparent so the opacity setting can
    reveal what is behind it.
 
 ## Commands
@@ -57,11 +61,11 @@ resolve through `vite/upstream-assets.ts`.
 
 | You want to… | Touch |
 | --- | --- |
-| Change the scale/expand math | `src/lib/layout.ts`, then `src/hooks/useWindowScale.ts` for measurement |
+| Change the fit-to-window math | `src/lib/layout.ts`; `src/hooks/useWindowScale.ts` measures, `useWindowAspect` keeps the window on the calculator's ratio |
 | Add a title bar control | `src/components/TitleBar.tsx` + `src/styles/shell.css`; wire the handler in `src/shell/DesktopShell.tsx` |
 | Add a setting | the two `Settings` schemas, `src/components/SettingsPopover.tsx`, and *if native* a command in `src-tauri/src/commands.rs` |
 | Change window behaviour (close, tray, decorations) | `src-tauri/src/lib.rs`, `commands.rs`, `tray.rs` |
-| Adjust the Abicus layout for a mode | `src/styles/abicus.css` (selectors only, never upstream files) |
+| Adjust how the calculator sits in the stage | `src/styles/abicus.css` (selectors only, never upstream files) |
 | Change chrome colours | `src/styles/theme.css` (`--shell-*` tokens) |
 | Add a bundle target / metadata | `src-tauri/tauri.conf.json`, `packaging/`, `.github/workflows/release.yml` |
 
@@ -74,9 +78,9 @@ resolve through `vite/upstream-assets.ts`.
   bar sits below the handles so edge drags work over the chrome.
 - **Drag regions:** `data-tauri-drag-region` belongs on the bar and its inert children only. Interactive
   children must not carry it, or clicks become drags.
-- **Expand mode** works because the display region is the only flexible element upstream. It is targeted
-  with `.shell[data-mode="expand"] .abi-app > main > div:first-child`; if upstream changes the `Screen`
-  markup, update that selector and re-check both modes.
+- **There is no second resize behaviour.** The calculator only scales; the shell never changes the upstream
+  flex layout. If you are tempted to add an "expand the display" mode, remember that the window aspect
+  lock exists precisely so the calculator fills the window — a flexible display region would break it.
 - **Font URLs** are absolute (`/src/assets/fonts/...`) in the upstream stylesheet. The Vite plugin serves
   them in dev and emits them into `dist`; do not copy fonts into the repository.
 - **Window state** is handled by `tauri-plugin-window-state`; `rememberBounds` only changes the flags
@@ -92,17 +96,18 @@ Run in this order; all must pass before claiming a change works:
 npm run typecheck      # TS strict: noUncheckedIndexedAccess, noUnusedLocals
 npm run build          # Vite: Tailwind scan, upstream fonts emitted under dist/src/assets
 cd src-tauri && cargo fmt --all -- --check && cargo clippy --all-targets -- -D warnings
-npm run desktop        # manual: resize all 8 edges, both modes, settings, tray, close
+npm run desktop        # manual: resize all 8 edges, settings, tray, close
 ```
 
 Manual checklist on a real desktop session:
 
 1. Drag every edge and corner; no flicker, no gaps, scale follows the window.
-2. Toggle Scale ↔ Expand; the keypad keeps its size in Expand and the display grows.
-3. Toggle *Native system titlebar*; window buttons hide and the WM frame returns.
-4. Copy the last result (button + `Ctrl+Shift+C`), verify clipboard contents.
-5. Quit with the ✕ and with the tray menu; confirm close behaviour setting is respected.
-6. Linux/Wayland only: check the always-on-top note, tray presence and safe-rendering toggle.
+2. After the drag settles the window snaps back to the calculator's ratio — no empty strip on any side.
+3. Double-click the title bar to maximise, then restore: still no letterboxing.
+4. Toggle *Native system titlebar*; window buttons hide and the WM frame returns.
+5. Copy the last result (button + `Ctrl+Shift+C`), verify clipboard contents.
+6. Quit with the ✕ and with the tray menu; confirm close behaviour setting is respected.
+7. Linux/Wayland only: check the always-on-top note, tray presence and safe-rendering toggle.
 
 Changes that touch Linux behaviour, bundling or the Rust side also need a real Linux run:
 
@@ -159,7 +164,7 @@ variables used by `src/styles/abicus.css`, and the `__GIT_REF__` define in `vite
 - TypeScript: 2 spaces, strict mode, prefer pure helpers in `src/lib/*` over logic in components;
   comments explain *why*, not *what*.
 - React: function components, hooks in `src/hooks/*`, no class components, no global mutable state
-  except the two explicit stores in `src/lib/stores.ts`.
+  except the explicit store in `src/lib/stores.ts`.
 - Rust: `rustfmt` defaults (4 spaces), no `unwrap()` on user-facing paths — log and degrade.
 - Commits: Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`); scope by area
   (`feat(shell):`, `fix(linux):`).

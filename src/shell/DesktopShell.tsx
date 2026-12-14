@@ -8,7 +8,6 @@ import CalculatorProvider from "#/state";
 import { ResizeHandles } from "@/components/ResizeHandles";
 import { ResultBridge } from "@/components/ResultBridge";
 import { SettingsPopover } from "@/components/SettingsPopover";
-import { Tape } from "@/components/Tape";
 import { TitleBar } from "@/components/TitleBar";
 import { useAnswer } from "@/hooks/useStores";
 import { usePlatform } from "@/hooks/usePlatform";
@@ -16,10 +15,10 @@ import { useSettings } from "@/hooks/useSettings";
 import { useShellShortcuts } from "@/hooks/useShellShortcuts";
 import { useResolvedTheme } from "@/hooks/useTheme";
 import { useWindowScale } from "@/hooks/useWindowScale";
-import { useAspectLock, useMaximized } from "@/hooks/useWindowState";
-import { BASE_SIZE, TITLEBAR_HEIGHT } from "@/lib/constants";
-import { nextUiScale } from "@/lib/layout";
+import { useMaximized, useWindowAspect } from "@/hooks/useWindowState";
+import { NATIVE_TITLEBAR_HEIGHT, TITLEBAR_HEIGHT } from "@/lib/constants";
 import type { WindowPreset } from "@/lib/presets";
+import { presetHeight } from "@/lib/presets";
 import { copyText, minimizeWindow, requestClose, resizeTo, toggleMaximize } from "@/lib/window";
 
 const APP_VERSION = __APP_VERSION__;
@@ -29,9 +28,9 @@ const APP_VERSION = __APP_VERSION__;
  *
  * Everything upstream (providers, error boundary, calculator UI) is imported
  * verbatim from the `upstream/abicus` submodule and wrapped in the desktop
- * chrome. The stage is the only place that knows about zoom: it applies a CSS
- * `transform: scale()` to a fixed-size content box, which keeps the title bar at
- * native 1:1 DPI and avoids `webview.setZoom()` feedback loops.
+ * chrome. The calculator has exactly one behaviour — it scales with the window
+ * and never reflows or zooms — and the window is kept on its aspect ratio, so
+ * the keys always reach the edges with no empty space around them.
  */
 export function DesktopShell() {
   const { settings, update, reset } = useSettings();
@@ -43,9 +42,12 @@ export function DesktopShell() {
   const theme = useResolvedTheme(settings.theme);
   const maximized = useMaximized();
   const answer = useAnswer();
-  const { containerRef, layout } = useWindowScale({ mode: settings.resizeMode, uiScale: settings.uiScale });
+  const { containerRef, layout } = useWindowScale();
 
-  useAspectLock(settings.lockAspect, BASE_SIZE.width / BASE_SIZE.height, settings.nativeTitlebar ? 0 : TITLEBAR_HEIGHT);
+  // The OS frame replaces the custom header with a slim 28px strip, and the
+  // calculator owns the rest of the client area in both cases.
+  const chromeHeight = settings.nativeTitlebar ? NATIVE_TITLEBAR_HEIGHT : TITLEBAR_HEIGHT;
+  useWindowAspect(!maximized, chromeHeight);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -72,26 +74,12 @@ export function DesktopShell() {
     if (answer.result) void copy(answer.result);
   }, [answer.result, copy]);
 
-  const zoomIn = useCallback(
-    () => update({ uiScale: nextUiScale(settings.uiScale, settings.resizeMode, 1) }),
-    [settings.uiScale, settings.resizeMode, update],
-  );
-  const zoomOut = useCallback(
-    () => update({ uiScale: nextUiScale(settings.uiScale, settings.resizeMode, -1) }),
-    [settings.uiScale, settings.resizeMode, update],
-  );
-  const zoomReset = useCallback(() => update({ uiScale: 1 }), [update]);
-
   const closeOverlay = useCallback(() => setPopoverOpen(false), []);
 
-  useShellShortcuts({ zoomIn, zoomOut, zoomReset, copyResult, closeOverlay });
-
-  const cycleMode = useCallback(() => {
-    update({ resizeMode: settings.resizeMode === "expand" ? "scale" : "expand" });
-  }, [settings.resizeMode, update]);
+  useShellShortcuts({ copyResult, closeOverlay });
 
   const applyPreset = useCallback((preset: WindowPreset) => {
-    void resizeTo(preset.width, preset.height);
+    void resizeTo(preset.width, presetHeight(preset.width));
     setPopoverOpen(false);
   }, []);
 
@@ -102,20 +90,16 @@ export function DesktopShell() {
   return (
     <div
       className="shell"
-      data-mode={settings.resizeMode}
       data-theme={theme}
       data-maximized={maximized}
       data-native-titlebar={settings.nativeTitlebar}
-      data-tape={settings.showTape}
       style={shellStyle}
     >
       <TitleBar
-        mode={settings.resizeMode}
         scale={layout.scale}
         pinned={settings.alwaysOnTop}
         canCopy={answer.result !== null}
         nativeTitlebar={settings.nativeTitlebar}
-        onCycleMode={cycleMode}
         onTogglePin={() => update({ alwaysOnTop: !settings.alwaysOnTop })}
         onCopyResult={copyResult}
         onOpenSettings={() => setPopoverOpen(open => !open)}
@@ -125,8 +109,6 @@ export function DesktopShell() {
           if (settings.nativeTitlebar) return;
           void toggleMaximize();
         }}
-        onResetScale={zoomReset}
-        onNudgeScale={direction => (direction === 1 ? zoomIn() : zoomOut())}
       />
 
       <main className="shell__body">
@@ -151,8 +133,6 @@ export function DesktopShell() {
             </div>
           </div>
         </div>
-
-        {settings.showTape && <Tape onCopy={text => void copy(text)} />}
       </main>
 
       <ResizeHandles visible={!settings.nativeTitlebar} />
@@ -161,7 +141,6 @@ export function DesktopShell() {
         open={popoverOpen}
         settings={settings}
         platform={platform}
-        scale={layout.scale}
         appVersion={APP_VERSION}
         upstreamRef={__GIT_REF__}
         update={update}
