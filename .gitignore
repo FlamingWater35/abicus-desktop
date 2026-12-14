@@ -29,6 +29,9 @@ Thumbs.db
 # Tauri app data written during local dev
 *.local
 .webview-data/
+.wsl/
+dist/artifacts/
+release-notes.md
 
 # Scratch files from local debugging
 shot*.png

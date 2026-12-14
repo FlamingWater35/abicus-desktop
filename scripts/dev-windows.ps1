@@ -5,10 +5,10 @@
 # executable lives under a synced or ACL-restricted project folder (a synced
 # Documents folder, or a sandboxed agent workspace). Installed builds are
 # unaffected. Building into %LOCALAPPDATA% sidesteps the ACL without moving the
-# repository, so the window appears and `npm run desktop` stays usable
-# everywhere else.
+# repository, so the window appears and `npm run desktop` stays usable everywhere
+# else.
 #
-# Usage: npm run desktop:windows   (PowerShell script; Windows only)
+# Usage: npm run dev:windows   (PowerShell script; Windows only)
 
 [CmdletBinding()]
 param(
@@ -24,8 +24,8 @@ Write-Host "Building into $TargetDir"
 
 Push-Location $root
 try {
-  # tauri dev reads CARGO_TARGET_DIR from the environment it inherits.
-  npx tauri dev
+  # tauri dev inherits CARGO_TARGET_DIR from this process.
+  npm run desktop
 } finally {
   Pop-Location
 }
