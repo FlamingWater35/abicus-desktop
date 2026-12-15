@@ -4,6 +4,13 @@ All notable changes to Abicus Desktop are recorded here. Versions follow
 [Semantic Versioning](https://semver.org/); releases are cut from tags and the
 release workflow writes the new section (see `.github/workflows/release.yml`).
 
+## 1.2.0 — 2026-12-15
+
+### Added
+
+- **release:** publish per-platform download tables in release notes (b8c1479)
+- **i18n:** add Finnish language support and a language setting (81031d2)
+
 ## 1.1.0 — 2026-12-15
 
 ### Added
