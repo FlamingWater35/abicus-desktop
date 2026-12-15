@@ -135,9 +135,7 @@ GTK 3.
 
 **Automatic updates:** the NSIS setup `.exe` and the Linux AppImage / `.deb` / `.rpm` packages update
 themselves from **Settings → Updates**. The MSI and portable packages are not in the update manifest;
-download their newest build from the Releases page instead. Self-updating a portable folder is not
-implemented: a portable build is not a Tauri bundle (no installer to run in place), so it would need
-a separate archive-replacement helper, which is outside the signed updater the app ships with.
+download their newest build from the Releases page instead.
 
 ### 💻 Development Setup (From Source)
 
