@@ -4,6 +4,12 @@ All notable changes to Abicus Desktop are recorded here. Versions follow
 [Semantic Versioning](https://semver.org/); releases are cut from tags and the
 release workflow writes the new section (see `.github/workflows/release.yml`).
 
+## 1.2.2 — 2026-12-15
+
+### Fixed
+
+- **desktop:** smooth startup, update links and resize pacing (ba74765)
+
 ## 1.2.1 — 2026-12-15
 
 ### Added
