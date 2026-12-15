@@ -4,6 +4,20 @@ All notable changes to Abicus Desktop are recorded here. Versions follow
 [Semantic Versioning](https://semver.org/); releases are cut from tags and the
 release workflow writes the new section (see `.github/workflows/release.yml`).
 
+## 1.2.1 — 2026-12-15
+
+### Added
+
+- **release:** link release downloads and list changes after downloads (3b8bec7)
+
+### Fixed
+
+- **shell:** smooth resize by compositing only the transform (130315e)
+
+### Maintenance
+
+- drop portable self-update note from README (cba6aec)
+
 ## 1.2.0 — 2026-12-15
 
 ### Added
