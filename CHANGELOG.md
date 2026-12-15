@@ -4,6 +4,16 @@ All notable changes to Abicus Desktop are recorded here. Versions follow
 [Semantic Versioning](https://semver.org/); releases are cut from tags and the
 release workflow writes the new section (see `.github/workflows/release.yml`).
 
+## 1.1.0 — 2026-12-15
+
+### Added
+
+- **updater:** add in-app update check, download and restart flow (2903e31)
+
+### Fixed
+
+- **release:** compare tag builds against the previous tag (76ba213)
+
 ## 1.0.0 — 2026-12-15
 
 First release.
