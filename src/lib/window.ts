@@ -84,6 +84,17 @@ export async function setWindowChrome(height: number): Promise<void> {
   }
 }
 
+/** Relabels the native tray menu; `language` is the resolved `en`/`fi`. */
+export async function setTrayLanguage(language: string): Promise<void> {
+  if (!isTauri) return;
+  const { invoke } = await import("@tauri-apps/api/core");
+  try {
+    await invoke("set_tray_language", { language });
+  } catch (error) {
+    console.warn("[abicus-desktop] tray language was not applied", error);
+  }
+}
+
 export async function copyText(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard?.writeText) {

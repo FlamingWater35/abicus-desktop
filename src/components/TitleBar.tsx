@@ -1,4 +1,5 @@
 import { formatPercent } from "@/lib/layout";
+import type { Translator } from "@/lib/i18n";
 import { AppIcon, CloseIcon, CopyIcon, GearIcon, MinimizeIcon, PinIcon } from "./icons";
 import { ScalePill } from "./ScalePill";
 
@@ -9,6 +10,7 @@ interface TitleBarProps {
   nativeTitlebar: boolean;
   updateAvailable: boolean;
   updateVersion: string | null;
+  t: Translator;
   onTogglePin(): void;
   onCopyResult(): void;
   onOpenSettings(): void;
@@ -31,6 +33,7 @@ export function TitleBar({
   nativeTitlebar,
   updateAvailable,
   updateVersion,
+  t,
   onTogglePin,
   onCopyResult,
   onOpenSettings,
@@ -56,17 +59,17 @@ export function TitleBar({
         </span>
       </div>
 
-      <ScalePill scale={scale} />
+      <ScalePill scale={scale} t={t} />
 
       <div className="titlebar__spacer" data-tauri-drag-region />
 
-      <div className="titlebar__tools" role="toolbar" aria-label="Window tools">
+      <div className="titlebar__tools" role="toolbar" aria-label={t("titlebar.tools")}>
         <button
           type="button"
           className="tb-btn"
           data-active={pinned}
           onClick={onTogglePin}
-          title={pinned ? "Always on top — click to disable" : "Keep this window on top"}
+          title={pinned ? t("titlebar.pinOn") : t("titlebar.pinOff")}
           aria-pressed={pinned}
         >
           <PinIcon />
@@ -77,7 +80,7 @@ export function TitleBar({
           className="tb-btn"
           onClick={onCopyResult}
           disabled={!canCopy}
-          title={canCopy ? "Copy the last result (Ctrl+Shift+C)" : "No result to copy yet"}
+          title={canCopy ? t("titlebar.copy") : t("titlebar.noResult")}
         >
           <CopyIcon />
         </button>
@@ -86,8 +89,14 @@ export function TitleBar({
           type="button"
           className="tb-btn"
           onClick={onOpenSettings}
-          title={updateAvailable ? `Settings — update ${updateVersion ?? ""} available`.trim() : "Settings"}
-          aria-label={updateAvailable ? "Settings, update available" : "Settings"}
+          title={
+            updateAvailable && updateVersion
+              ? t("titlebar.settingsUpdate", { version: updateVersion })
+              : updateAvailable
+                ? t("titlebar.settingsUpdateAria")
+              : t("titlebar.settings")
+          }
+          aria-label={updateAvailable ? t("titlebar.settingsUpdateAria") : t("titlebar.settingsAria")}
         >
           <GearIcon />
           {updateAvailable && <span className="tb-btn__badge" aria-hidden />}
@@ -96,22 +105,22 @@ export function TitleBar({
 
       {!nativeTitlebar && (
         <div className="titlebar__window">
-          <button type="button" className="tb-btn" onClick={onMinimize} title="Minimise">
+          <button type="button" className="tb-btn" onClick={onMinimize} title={t("titlebar.minimise")}>
             <MinimizeIcon />
           </button>
           <button
             type="button"
             className="tb-btn tb-btn--close"
             onClick={onRequestClose}
-            title="Close"
-            aria-label="Close window"
+            title={t("titlebar.close")}
+            aria-label={t("titlebar.closeWindow")}
           >
             <CloseIcon />
           </button>
         </div>
       )}
 
-      <span className="sr-only">{formatPercent(scale)} scale</span>
+      <span className="sr-only">{t("titlebar.scale", { percent: formatPercent(scale) })}</span>
     </header>
   );
 }

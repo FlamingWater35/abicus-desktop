@@ -99,3 +99,9 @@ pub fn request_close(app: AppHandle, state: State<'_, AppState>) {
 pub fn set_window_chrome(app: AppHandle, height: f64) {
     crate::aspect::set_chrome(&app, height);
 }
+
+/// Relabels the native tray menu to match the shell's resolved language.
+#[tauri::command]
+pub fn set_tray_language(app: AppHandle, language: String) -> Result<(), String> {
+    crate::tray::set_language(&app, &language).map_err(|error| error.to_string())
+}

@@ -1,21 +1,23 @@
 import type { ResizeDirection } from "@/lib/window";
+import type { MessageKey, Translator } from "@/lib/i18n";
 import { startResizeDragging } from "@/lib/window";
 import { GripIcon } from "./icons";
 
 interface ResizeHandlesProps {
   /** Hidden when the OS draws the title bar and the WM handles hit-testing. */
   visible: boolean;
+  t: Translator;
 }
 
-const HANDLES: Array<{ direction: ResizeDirection; className: string; label: string }> = [
-  { direction: "North", className: "rh rh--n", label: "Resize from top edge" },
-  { direction: "South", className: "rh rh--s", label: "Resize from bottom edge" },
-  { direction: "West", className: "rh rh--w", label: "Resize from left edge" },
-  { direction: "East", className: "rh rh--e", label: "Resize from right edge" },
-  { direction: "NorthWest", className: "rh rh--nw", label: "Resize from top-left corner" },
-  { direction: "NorthEast", className: "rh rh--ne", label: "Resize from top-right corner" },
-  { direction: "SouthWest", className: "rh rh--sw", label: "Resize from bottom-left corner" },
-  { direction: "SouthEast", className: "rh rh--se", label: "Resize from bottom-right corner" },
+const HANDLES: Array<{ direction: ResizeDirection; className: string; labelKey: MessageKey }> = [
+  { direction: "North", className: "rh rh--n", labelKey: "resize.top" },
+  { direction: "South", className: "rh rh--s", labelKey: "resize.bottom" },
+  { direction: "West", className: "rh rh--w", labelKey: "resize.left" },
+  { direction: "East", className: "rh rh--e", labelKey: "resize.right" },
+  { direction: "NorthWest", className: "rh rh--nw", labelKey: "resize.topLeft" },
+  { direction: "NorthEast", className: "rh rh--ne", labelKey: "resize.topRight" },
+  { direction: "SouthWest", className: "rh rh--sw", labelKey: "resize.bottomLeft" },
+  { direction: "SouthEast", className: "rh rh--se", labelKey: "resize.bottomRight" },
 ];
 
 /**
@@ -29,7 +31,7 @@ const HANDLES: Array<{ direction: ResizeDirection; className: string; label: str
  * Edge zones are 6px, corners 12px, and the bottom-right corner carries a
  * visible grip so the affordance is discoverable.
  */
-export function ResizeHandles({ visible }: ResizeHandlesProps) {
+export function ResizeHandles({ visible, t }: ResizeHandlesProps) {
   if (!visible) return null;
 
   const begin = (direction: ResizeDirection) => (event: React.PointerEvent<HTMLDivElement>) => {
@@ -45,12 +47,12 @@ export function ResizeHandles({ visible }: ResizeHandlesProps) {
         <div
           key={handle.direction}
           className={handle.className}
-          title={handle.label}
+          title={t(handle.labelKey)}
           onPointerDown={begin(handle.direction)}
         />
       ))}
 
-      <div className="rh rh--grip" onPointerDown={begin("SouthEast")} title="Resize window">
+      <div className="rh rh--grip" onPointerDown={begin("SouthEast")} title={t("resize.window")}>
         <GripIcon />
       </div>
     </div>

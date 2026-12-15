@@ -61,6 +61,9 @@
   window buttons, plus a system tray and a configurable global summon shortcut (`Ctrl+Alt+A`).
 - **Window options** — always-on-top, adjustable opacity (60–100%), light/dark theme, native system
   titlebar for tiling-WM users, size presets and persisted size/position.
+- **English and Finnish** — the desktop shell follows the system language automatically (Finnish
+  and English are supported; any other system language falls back to English), and Appearance has
+  a manual language choice.
 - **Stays up to date** — checks GitHub Releases in the background; when a new version is found the
   settings gear gets a dot. Open Settings to download it with live progress, confirm the restart and
   let the app update and relaunch itself silently.
@@ -87,6 +90,7 @@ All settings live in the **⚙ Settings** popover and persist across restarts.
 | **Remember size & position** | on | Restores the window's size and monitor position on restart. |
 | **Close button** | Quit | Quit, or hide to the system tray. Also applies to the OS close button. |
 | **Theme** | System | Light / dark shell chrome; Abicus itself stays light. |
+| **Language** | System | Shell UI language. **System** follows the OS locale and shows what it resolved to; Finnish and English are supported, everything else falls back to English. |
 | **Summon shortcut** | `Ctrl+Alt+A` | Global show/hide hotkey; **Set** / **Off** to change or disable. |
 | **Safe rendering mode** | off | Linux only. Fixes NVIDIA + Wayland flicker; takes effect after a restart. |
 | **Updates** | auto | Checks for a newer release shortly after launch and shows an update button, download progress and restart confirmation. |
@@ -131,7 +135,9 @@ GTK 3.
 
 **Automatic updates:** the NSIS setup `.exe` and the Linux AppImage / `.deb` / `.rpm` packages update
 themselves from **Settings → Updates**. The MSI and portable packages are not in the update manifest;
-download their newest build from the Releases page instead.
+download their newest build from the Releases page instead. Self-updating a portable folder is not
+implemented: a portable build is not a Tauri bundle (no installer to run in place), so it would need
+a separate archive-replacement helper, which is outside the signed updater the app ships with.
 
 ### 💻 Development Setup (From Source)
 

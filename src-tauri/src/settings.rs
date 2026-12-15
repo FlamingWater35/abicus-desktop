@@ -25,6 +25,7 @@ pub struct Settings {
     pub remember_bounds: bool,
     pub close_behavior: String,
     pub theme: String,
+    pub language: String,
     pub global_shortcut: Option<String>,
     pub safe_rendering: bool,
 }
@@ -39,6 +40,7 @@ impl Default for Settings {
             remember_bounds: true,
             close_behavior: "quit".into(),
             theme: "system".into(),
+            language: "system".into(),
             global_shortcut: Some("ctrl+alt+a".into()),
             safe_rendering: false,
         }
@@ -54,6 +56,9 @@ impl Settings {
         }
         if !matches!(self.theme.as_str(), "system" | "light" | "dark") {
             self.theme = "system".into();
+        }
+        if !matches!(self.language.as_str(), "system" | "en" | "fi") {
+            self.language = "system".into();
         }
         self.opacity = self.opacity.clamp(MIN_OPACITY, MAX_OPACITY);
         if let Some(shortcut) = self.global_shortcut.as_ref() {

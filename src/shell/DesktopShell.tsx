@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 
 import App from "#/app";
@@ -13,14 +13,24 @@ import { useAnswer } from "@/hooks/useStores";
 import { usePlatform } from "@/hooks/usePlatform";
 import { useSettings } from "@/hooks/useSettings";
 import { useShellShortcuts } from "@/hooks/useShellShortcuts";
+import { useSystemLanguages } from "@/hooks/useSystemLanguages";
 import { useResolvedTheme } from "@/hooks/useTheme";
 import { useUpdater } from "@/hooks/useUpdater";
 import { useWindowScale } from "@/hooks/useWindowScale";
 import { useMaximized } from "@/hooks/useWindowState";
 import { NATIVE_TITLEBAR_HEIGHT, TITLEBAR_HEIGHT } from "@/lib/constants";
+import { createTranslator, detectSystemLanguage, resolveLanguage } from "@/lib/i18n";
 import type { WindowPreset } from "@/lib/presets";
 import { presetHeight } from "@/lib/presets";
-import { copyText, minimizeWindow, requestClose, resizeTo, setWindowChrome, toggleMaximize } from "@/lib/window";
+import {
+  copyText,
+  minimizeWindow,
+  requestClose,
+  resizeTo,
+  setTrayLanguage,
+  setWindowChrome,
+  toggleMaximize,
+} from "@/lib/window";
 
 const APP_VERSION = __APP_VERSION__;
 
@@ -60,6 +70,10 @@ export function DesktopShell() {
   const toastTimer = useRef<number | undefined>(undefined);
 
   const theme = useResolvedTheme(settings.theme);
+  const systemLanguages = useSystemLanguages();
+  const systemLanguage = detectSystemLanguage(systemLanguages);
+  const language = resolveLanguage(settings.language, systemLanguages);
+  const t = useMemo(() => createTranslator(language), [language]);
   const maximized = useMaximized();
   const answer = useAnswer();
   const updater = useUpdater();
@@ -77,6 +91,16 @@ export function DesktopShell() {
     document.documentElement.style.colorScheme = theme;
   }, [theme]);
 
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
+  // The tray menu is native; keep its labels in step with the shell language
+  // (including a change of the OS locale while `system` is selected).
+  useEffect(() => {
+    void setTrayLanguage(language);
+  }, [language]);
+
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 
   const notify = useCallback((message: string) => {
@@ -88,9 +112,9 @@ export function DesktopShell() {
   const copy = useCallback(
     async (text: string) => {
       const ok = await copyText(text);
-      notify(ok ? `Copied ${text}` : "Clipboard unavailable");
+      notify(ok ? t("toast.copied", { text }) : t("toast.clipboardUnavailable"));
     },
-    [notify],
+    [notify, t],
   );
 
   const copyResult = useCallback(() => {
@@ -125,6 +149,7 @@ export function DesktopShell() {
         nativeTitlebar={settings.nativeTitlebar}
         updateAvailable={updater.updateAvailable}
         updateVersion={updater.info?.version ?? null}
+        t={t}
         onTogglePin={() => update({ alwaysOnTop: !settings.alwaysOnTop })}
         onCopyResult={copyResult}
         onOpenSettings={() => setPopoverOpen(open => !open)}
@@ -146,7 +171,7 @@ export function DesktopShell() {
         </div>
       </main>
 
-      <ResizeHandles visible={!settings.nativeTitlebar} />
+      <ResizeHandles visible={!settings.nativeTitlebar} t={t} />
 
       <SettingsPopover
         open={popoverOpen}
@@ -155,12 +180,14 @@ export function DesktopShell() {
         appVersion={APP_VERSION}
         upstreamRef={__GIT_REF__}
         updater={updater}
+        t={t}
+        systemLanguage={systemLanguage}
         update={update}
         onReset={reset}
         onClose={closeOverlay}
         onApplyPreset={applyPreset}
         onSafeRenderingChanged={requiresRestart =>
-          notify(requiresRestart ? "Safe rendering saved — restart to apply" : "Safe rendering updated")
+          notify(t(requiresRestart ? "toast.safeRenderingRestart" : "toast.safeRenderingUpdated"))
         }
       />
 

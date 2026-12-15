@@ -60,7 +60,7 @@ resize/scale behaviour, settings, tray, packaging and the in-app updater.
 | Installers | `npm run bundle` |
 | Regenerate icons | `npm run icons` (needs Python + Pillow) |
 | Upstream revision / bump | `npm run upstream:status`, `npm run upstream:update` |
-| Build the updater manifest | `npm run updater:manifest -- --version X.Y.Z --notes-file release-notes.md` |
+| Build the updater manifest | `npm run updater:manifest -- --version X.Y.Z --notes-file updater-notes.md` |
 
 `npm run build` is not just a bundler run: it typechecks first and verifies that upstream fonts still
 resolve through `vite/upstream-assets.ts`.
@@ -76,6 +76,7 @@ resolve through `vite/upstream-assets.ts`.
 | Change window behaviour (close, tray, decorations) | `src-tauri/src/lib.rs`, `commands.rs`, `tray.rs` |
 | Adjust how the calculator sits in the stage | `src/styles/abicus.css` (selectors only, never upstream files) |
 | Change chrome colours | `src/styles/theme.css` (`--shell-*` tokens) |
+| Add or translate a shell string | `src/lib/i18n.ts` (add the key to both `EN` and `FI`), pass `t` from `DesktopShell` / `SettingsPopover`; tray labels live in `src-tauri/src/tray.rs` |
 | Add a bundle target / metadata | `src-tauri/tauri.conf.json`, `packaging/`, `.github/workflows/release.yml` |
 | Change the update check / download / install flow | `src-tauri/src/updater.rs`; UI in `src/components/UpdatePanel.tsx` + `src/hooks/useUpdater.ts`; manifest in `scripts/updater-manifest.mjs` |
 
@@ -97,6 +98,11 @@ resolve through `vite/upstream-assets.ts`.
   computed in `run()` before the builder starts, so it is read through `settings::load_early()`.
 - **Close flow** is centralised: the shell's ✕ calls the `request_close` command, and the
   `CloseRequested` handler applies the same `closeBehavior`. Do not call `window.close()` directly.
+- **Language:** `settings.language` is `system | en | fi` (default `system`). `detectSystemLanguage`
+  in `src/lib/i18n.ts` matches the first `fi`/`en` locale from `navigator.languages`; any other system
+  language falls back to English. The Language picker's `system` option shows the resolved system
+  language. All shell chrome goes through `t`; the upstream calculator stays English. The native tray
+  is relabelled by the `set_tray_language` command whenever the shell language changes.
 - **Updater flow:** `useUpdater` checks `check_for_update` automatically ~2.5 s after launch (failures
   of background checks stay silent) and through *Check for updates*. A found update sets the dot on
   the gear (`TitleBar` `updateAvailable`), and Settings shows the version, notes and *Update now*.
@@ -112,6 +118,8 @@ resolve through `vite/upstream-assets.ts`.
     and the UI reports that the build cannot self-update (download the new package manually).
     Do not add a generic `windows-x86_64`/`linux-x86_64` fallback pointing at an installer: portable
     builds would silently try to turn themselves into an installed app.
+  - Portable self-update is deliberately not implemented: a portable folder is not a Tauri bundle and
+    has no installer to run in place; it would need a separate signed-archive replacement helper.
   - The updater endpoint is `https://github.com/FlamingWater35/abicus-desktop/releases/latest/download/latest.json`.
     Signing happens in both build jobs of `.github/workflows/release.yml`; the release job copies
     `.sig` files, generates `latest.json` and publishes all of it with the release.
@@ -156,7 +164,10 @@ wsl -d Ubuntu -- bash -lc 'cd ~/abicus-desktop && bash scripts/verify-linux.sh'
   `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml` and `Cargo.lock` together.
 - **`CHANGELOG.md` is generated** by `scripts/changelog.mjs` from the commits since the previous tag,
   grouped into Added/Fixed/Changed/Maintenance. The hand-written `1.0.0` entry is reused when it already
-  exists, so the first release keeps its curated text.
+  exists, so the first release keeps its curated text. The same run writes the GitHub release notes:
+  `## Changes` with one `- subject (sha)` bullet per commit, then `## Downloads` with a table per
+  platform (Windows and Linux) listing each build and asset name, ending with the `SHA256SUMS.txt`
+  verification line. `updater-notes.md` holds only the changes list and is what `latest.json` uses.
 - **Portable builds are part of every release**: `scripts/package-portable.ps1` (Windows zip) and
   `scripts/package-portable.sh` (Linux tarball). They are plain directories, no installer.
 - **Updater artifacts are part of every release**: the two bundle jobs need
@@ -164,7 +175,8 @@ wsl -d Ubuntu -- bash -lc 'cd ~/abicus-desktop && bash scripts/verify-linux.sh'
   (Windows NSIS; Linux AppImage/deb/rpm), and `scripts/updater-manifest.mjs` writes `latest.json`
   before `gh release create`. The release is only usable by the updater if `latest.json` and the
   signed artifacts are attached to the same release.
-- `dist/artifacts/` and `release-notes.md` are build outputs of the release job — never commit them.
+- `dist/artifacts/`, `release-notes.md` and `updater-notes.md` are build outputs of the release job —
+  never commit them.
 
 ## Upstream sync
 

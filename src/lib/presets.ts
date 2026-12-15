@@ -1,8 +1,10 @@
 import { BASE_SIZE, TITLEBAR_HEIGHT } from "./constants";
+import type { MessageKey } from "./i18n";
 
 export interface WindowPreset {
   id: string;
-  label: string;
+  /** Translation key; the shell renders presets in the active language. */
+  labelKey: MessageKey;
   /** Inner width in logical pixels; the height follows the calculator's ratio. */
   width: number;
 }
@@ -24,7 +26,7 @@ export function presetHeight(width: number): number {
  * really "how wide should the calculator be".
  */
 export const WINDOW_PRESETS: readonly WindowPreset[] = [
-  { id: "mini", label: "Mini", width: 320 },
-  { id: "standard", label: "Standard", width: 430 },
-  { id: "large", label: "Large", width: 720 },
+  { id: "mini", labelKey: "preset.mini", width: 320 },
+  { id: "standard", labelKey: "preset.standard", width: 430 },
+  { id: "large", labelKey: "preset.large", width: 720 },
 ];

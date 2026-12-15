@@ -1,9 +1,11 @@
 import type { UpdaterController } from "@/hooks/useUpdater";
+import type { Translator } from "@/lib/i18n";
 import { formatBytes, progressPercent, summarizeNotes } from "@/lib/updater";
 
 interface UpdatePanelProps {
   updater: UpdaterController;
   appVersion: string;
+  t: Translator;
   onClose(): void;
 }
 
@@ -12,7 +14,7 @@ interface UpdatePanelProps {
  * progress and the restart confirmation. Installation only starts after the
  * user confirms, so closing the popover never leaves a half-applied update.
  */
-export function UpdatePanel({ updater, appVersion, onClose }: UpdatePanelProps) {
+export function UpdatePanel({ updater, appVersion, t, onClose }: UpdatePanelProps) {
   const { phase, info, progress, error, check, startDownload, restartAndInstall, retry } = updater;
   const version = info?.version ?? null;
   const percent = progressPercent(progress);
@@ -20,14 +22,14 @@ export function UpdatePanel({ updater, appVersion, onClose }: UpdatePanelProps) 
 
   return (
     <div className="section">
-      <h3 className="section__title">Updates</h3>
+      <h3 className="section__title">{t("updates.title")}</h3>
 
       {phase === "idle" && (
         <div className="update">
-          <p className="update__text">Version {appVersion}</p>
+          <p className="update__text">{t("updates.version", { version: appVersion })}</p>
           <div className="update__actions">
             <button type="button" className="btn" onClick={() => check()}>
-              Check for updates
+              {t("updates.check")}
             </button>
           </div>
         </div>
@@ -36,7 +38,7 @@ export function UpdatePanel({ updater, appVersion, onClose }: UpdatePanelProps) 
       {phase === "checking" && (
         <div className="update">
           <p className="update__text" role="status">
-            Checking for updates…
+            {t("updates.checking")}
           </p>
         </div>
       )}
@@ -44,11 +46,11 @@ export function UpdatePanel({ updater, appVersion, onClose }: UpdatePanelProps) 
       {phase === "uptodate" && (
         <div className="update">
           <p className="update__text" role="status">
-            Version {appVersion} is up to date.
+            {t("updates.upToDate", { version: appVersion })}
           </p>
           <div className="update__actions">
             <button type="button" className="btn" onClick={() => check()}>
-              Check again
+              {t("updates.checkAgain")}
             </button>
           </div>
         </div>
@@ -56,22 +58,19 @@ export function UpdatePanel({ updater, appVersion, onClose }: UpdatePanelProps) 
 
       {phase === "unsupported" && (
         <div className="update">
-          <p className="update__text">
-            This build cannot update itself automatically. Download the latest installer or portable package from the
-            GitHub releases page.
-          </p>
+          <p className="update__text">{t("updates.unsupported")}</p>
         </div>
       )}
 
       {phase === "available" && (
         <div className="update">
           <p className="update__text" role="status">
-            <strong>Version {version}</strong> is available.
+            {t("updates.available", { version: version ?? "" })}
           </p>
           {notes && <p className="update__notes">{notes}</p>}
           <div className="update__actions">
             <button type="button" className="btn btn--primary" onClick={() => startDownload()}>
-              Update now
+              {t("updates.updateNow")}
             </button>
           </div>
         </div>
@@ -80,12 +79,12 @@ export function UpdatePanel({ updater, appVersion, onClose }: UpdatePanelProps) 
       {phase === "downloading" && (
         <div className="update">
           <p className="update__text" role="status">
-            Downloading version {version}…
+            {t("updates.downloading", { version: version ?? "" })}
           </p>
           <div
             className={`progress${percent === null ? " progress--indeterminate" : ""}`}
             role="progressbar"
-            aria-label="Update download progress"
+            aria-label={t("updates.progressAria")}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={percent ?? undefined}
@@ -103,14 +102,14 @@ export function UpdatePanel({ updater, appVersion, onClose }: UpdatePanelProps) 
       {phase === "ready" && (
         <div className="update">
           <p className="update__text" role="status">
-            Version {version} is downloaded. Restart to finish updating?
+            {t("updates.ready", { version: version ?? "" })}
           </p>
           <div className="update__actions">
             <button type="button" className="btn btn--primary" onClick={() => restartAndInstall()}>
-              Restart &amp; update
+              {t("updates.restartAndUpdate")}
             </button>
             <button type="button" className="btn" onClick={onClose}>
-              Later
+              {t("updates.later")}
             </button>
           </div>
         </div>
@@ -119,7 +118,7 @@ export function UpdatePanel({ updater, appVersion, onClose }: UpdatePanelProps) 
       {phase === "installing" && (
         <div className="update">
           <p className="update__text" role="status">
-            Installing the update and restarting…
+            {t("updates.installing")}
           </p>
           <div className="progress progress--indeterminate" aria-hidden>
             <div className="progress__bar" />
@@ -130,11 +129,11 @@ export function UpdatePanel({ updater, appVersion, onClose }: UpdatePanelProps) 
       {phase === "error" && (
         <div className="update">
           <p className="note note--warn" role="alert">
-            {error ?? "The update could not be completed."}
+            {error ?? t("updates.genericError")}
           </p>
           <div className="update__actions">
             <button type="button" className="btn" onClick={() => retry()}>
-              Try again
+              {t("updates.tryAgain")}
             </button>
           </div>
         </div>

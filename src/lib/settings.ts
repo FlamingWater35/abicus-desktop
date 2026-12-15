@@ -1,4 +1,5 @@
 import { DEFAULT_SHORTCUT, OPACITY_LIMITS } from "./constants";
+import type { LanguagePreference } from "./i18n";
 import { clamp } from "./layout";
 
 /** What the window's close button (and Alt+F4) does. */
@@ -19,6 +20,8 @@ export interface Settings {
   rememberBounds: boolean;
   closeBehavior: CloseBehavior;
   theme: ThemePreference;
+  /** Shell UI language; `system` follows the OS locale, falling back to English. */
+  language: LanguagePreference;
   /** `null` disables the summon shortcut. */
   globalShortcut: string | null;
   /** Requires a restart, see `platform_info`. */
@@ -35,12 +38,14 @@ export const DEFAULT_SETTINGS: Settings = {
   rememberBounds: true,
   closeBehavior: "quit",
   theme: "system",
+  language: "system",
   globalShortcut: DEFAULT_SHORTCUT,
   safeRendering: false,
 };
 
 const CLOSE_BEHAVIORS: readonly CloseBehavior[] = ["quit", "tray"];
 const THEMES: readonly ThemePreference[] = ["system", "light", "dark"];
+const LANGUAGES: readonly LanguagePreference[] = ["system", "en", "fi"];
 
 function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
   return typeof value === "string" && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
@@ -74,6 +79,7 @@ export function normalizeSettings(input: unknown): Settings {
     rememberBounds: boolean(raw.rememberBounds, DEFAULT_SETTINGS.rememberBounds),
     closeBehavior: oneOf(raw.closeBehavior, CLOSE_BEHAVIORS, DEFAULT_SETTINGS.closeBehavior),
     theme: oneOf(raw.theme, THEMES, DEFAULT_SETTINGS.theme),
+    language: oneOf(raw.language, LANGUAGES, DEFAULT_SETTINGS.language),
     globalShortcut: shortcut === null ? null : typeof shortcut === "string" ? shortcut.trim() || null : DEFAULT_SETTINGS.globalShortcut,
     safeRendering: boolean(raw.safeRendering, DEFAULT_SETTINGS.safeRendering),
   };

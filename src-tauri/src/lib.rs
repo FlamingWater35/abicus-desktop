@@ -52,6 +52,7 @@ pub fn run() {
             commands::set_safe_rendering,
             commands::request_close,
             commands::set_window_chrome,
+            commands::set_tray_language,
             updater::check_for_update,
             updater::download_update,
             updater::install_update,

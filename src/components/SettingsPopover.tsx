@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
 import { DEFAULT_SHORTCUT, OPACITY_LIMITS } from "@/lib/constants";
-import { applyGlobalShortcut, setSafeRendering } from "@/lib/bridge";
+import { applyGlobalShortcut, isTauri, setSafeRendering } from "@/lib/bridge";
 import { formatPercent } from "@/lib/layout";
 import type { PlatformInfo } from "@/lib/platform";
 import { WINDOW_PRESETS, presetHeight } from "@/lib/presets";
 import type { WindowPreset } from "@/lib/presets";
 import type { CloseBehavior, Settings, ThemePreference } from "@/lib/settings";
+import type { Language, LanguagePreference, Translator } from "@/lib/i18n";
 import type { UpdaterController } from "@/hooks/useUpdater";
 import { UpdatePanel } from "./UpdatePanel";
 
@@ -18,6 +19,9 @@ interface SettingsPopoverProps {
   appVersion: string;
   upstreamRef: string;
   updater: UpdaterController;
+  t: Translator;
+  /** Language the `system` choice currently resolves to, shown in the picker. */
+  systemLanguage: Language;
   update(patch: Partial<Settings>): void;
   onReset(): void;
   onClose(): void;
@@ -25,17 +29,6 @@ interface SettingsPopoverProps {
   /** Fires the restart hint after the safe-rendering flag is written. */
   onSafeRenderingChanged(requiresRestart: boolean): void;
 }
-
-const THEME_OPTIONS: ReadonlyArray<{ value: ThemePreference; label: string }> = [
-  { value: "system", label: "System" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
-];
-
-const CLOSE_OPTIONS: ReadonlyArray<{ value: CloseBehavior; label: string }> = [
-  { value: "quit", label: "Quit the app" },
-  { value: "tray", label: "Minimise to tray" },
-];
 
 /* ------------------------------------------------------------------ atoms */
 
@@ -179,6 +172,8 @@ export function SettingsPopover({
   appVersion,
   upstreamRef,
   updater,
+  t,
+  systemLanguage,
   update,
   onReset,
   onClose,
@@ -197,10 +192,28 @@ export function SettingsPopover({
 
   if (!open) return null;
 
+  const themeOptions: ReadonlyArray<{ value: ThemePreference; label: string }> = [
+    { value: "system", label: t("theme.system") },
+    { value: "light", label: t("theme.light") },
+    { value: "dark", label: t("theme.dark") },
+  ];
+  const closeOptions: ReadonlyArray<{ value: CloseBehavior; label: string }> = [
+    { value: "quit", label: t("closeBehavior.quit") },
+    { value: "tray", label: t("closeBehavior.tray") },
+  ];
+  const languageOptions: ReadonlyArray<{ value: LanguagePreference; label: string }> = [
+    {
+      value: "system",
+      label: t("language.system", { language: t(`language.name.${systemLanguage}`) }),
+    },
+    { value: "en", label: t("language.english") },
+    { value: "fi", label: t("language.finnish") },
+  ];
+
   const applyShortcut = async (accelerator: string | null) => {
     const error = await applyGlobalShortcut(accelerator);
     if (error) {
-      setShortcutError(error);
+      setShortcutError(!isTauri ? t("shortcut.browserUnavailable") : error);
       return;
     }
     setShortcutError(null);
@@ -214,36 +227,42 @@ export function SettingsPopover({
 
   const waylandAlwaysOnTopWarning =
     platform.isWayland && !platform.supportsAlwaysOnTop
-      ? "Wayland blocks client-side always-on-top; the compositor may ignore this."
+      ? t("alwaysOnTopWayland")
       : undefined;
 
   return (
     <>
       <div className="popover-backdrop" onPointerDown={onClose} role="presentation" />
 
-      <section className="popover" role="dialog" aria-label="Settings" aria-modal="false">
+      <section className="popover" role="dialog" aria-label={t("settings.title")} aria-modal="false">
         <header className="popover__head">
-          <h2 className="popover__title">Settings</h2>
-          <button type="button" className="popover__close" onClick={onClose} aria-label="Close settings" title="Close">
+          <h2 className="popover__title">{t("settings.title")}</h2>
+          <button
+            type="button"
+            className="popover__close"
+            onClick={onClose}
+            aria-label={t("settings.closeAria")}
+            title={t("settings.closeTitle")}
+          >
             ×
           </button>
         </header>
 
-        <UpdatePanel updater={updater} appVersion={appVersion} onClose={onClose} />
+        <UpdatePanel updater={updater} appVersion={appVersion} t={t} onClose={onClose} />
 
         <div className="section">
-          <h3 className="section__title">Window &amp; behaviour</h3>
+          <h3 className="section__title">{t("section.window")}</h3>
 
-          <Row label="Always on top" hint={waylandAlwaysOnTopWarning} htmlFor="setting-on-top">
+          <Row label={t("alwaysOnTop")} hint={waylandAlwaysOnTopWarning} htmlFor="setting-on-top">
             <Switch
               id="setting-on-top"
-              label="Always on top"
+              label={t("alwaysOnTop")}
               checked={settings.alwaysOnTop}
               onChange={next => update({ alwaysOnTop: next })}
             />
           </Row>
 
-          <Row label="Window opacity" hint="Handy when pinned over exercises." htmlFor="setting-opacity">
+          <Row label={t("opacity.label")} hint={t("opacity.hint")} htmlFor="setting-opacity">
             <Slider
               id="setting-opacity"
               value={settings.opacity}
@@ -256,59 +275,76 @@ export function SettingsPopover({
           </Row>
 
           <Row
-            label="Use native system titlebar"
-            hint="Let the OS draw borders (GNOME, KDE, Hyprland, Sway)."
+            label={t("nativeTitlebar.label")}
+            hint={t("nativeTitlebar.hint")}
             htmlFor="setting-native-titlebar"
           >
             <Switch
               id="setting-native-titlebar"
-              label="Use native system titlebar"
+              label={t("nativeTitlebar.label")}
               checked={settings.nativeTitlebar}
               onChange={next => update({ nativeTitlebar: next })}
             />
           </Row>
 
-          <Row label="Remember size & position" htmlFor="setting-remember">
+          <Row label={t("remember.label")} htmlFor="setting-remember">
             <Switch
               id="setting-remember"
-              label="Remember size and position"
+              label={t("remember.switch")}
               checked={settings.rememberBounds}
               onChange={next => update({ rememberBounds: next })}
             />
           </Row>
 
-          <Row label="Close button" htmlFor="setting-close">
+          <Row label={t("closeBehavior.label")} htmlFor="setting-close">
             <Select
               id="setting-close"
               value={settings.closeBehavior}
-              options={CLOSE_OPTIONS}
+              options={closeOptions}
               onChange={next => update({ closeBehavior: next })}
             />
           </Row>
 
-          <div className="presets" role="group" aria-label="Window size presets">
-            {WINDOW_PRESETS.map(preset => (
-              <button
-                key={preset.id}
-                type="button"
-                className="btn presets__button"
-                title={`${preset.label} — ${preset.width} × ${presetHeight(preset.width)}`}
-                onClick={() => onApplyPreset(preset)}
-              >
-                {preset.label}
-              </button>
-            ))}
+          <div className="presets" role="group" aria-label={t("presets.aria")}>
+            {WINDOW_PRESETS.map(preset => {
+              const label = t(preset.labelKey);
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className="btn presets__button"
+                  title={`${label} — ${preset.width} × ${presetHeight(preset.width)}`}
+                  onClick={() => onApplyPreset(preset)}
+                >
+                  {label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
         <div className="section">
-          <h3 className="section__title">Appearance &amp; shortcuts</h3>
+          <h3 className="section__title">{t("section.appearance")}</h3>
 
-          <Row label="Theme" hint="Abicus itself stays light; this styles the shell.">
-            <Segmented value={settings.theme} options={THEME_OPTIONS} label="Theme" onChange={next => update({ theme: next })} />
+          <Row label={t("language.label")} hint={t("language.hint")} htmlFor="setting-language">
+            <Select
+              id="setting-language"
+              value={settings.language}
+              options={languageOptions}
+              onChange={next => update({ language: next })}
+            />
           </Row>
 
-          <Row label="Summon shortcut" hint="Global; registered by the OS window manager." htmlFor="setting-shortcut">
+          <Row label={t("theme.label")} hint={t("theme.hint")}>
+            <Segmented
+              value={settings.theme}
+              options={themeOptions}
+              label={t("theme.label")}
+              onChange={next => update({ theme: next })}
+            />
+          </Row>
+
+          <Row label={t("shortcut.label")} hint={t("shortcut.hint")} htmlFor="setting-shortcut">
             <div className="shortcut">
               <input
                 id="setting-shortcut"
@@ -321,8 +357,13 @@ export function SettingsPopover({
                   if (event.key === "Enter") void applyShortcut(shortcutDraft.trim() || null);
                 }}
               />
-              <button type="button" className="btn" onClick={() => void applyShortcut(shortcutDraft.trim() || null)} title="Register the shortcut">
-                Set
+              <button
+                type="button"
+                className="btn"
+                onClick={() => void applyShortcut(shortcutDraft.trim() || null)}
+                title={t("shortcut.setTitle")}
+              >
+                {t("shortcut.set")}
               </button>
               <button
                 type="button"
@@ -331,32 +372,30 @@ export function SettingsPopover({
                   setShortcutDraft("");
                   void applyShortcut(null);
                 }}
-                title="Disable the shortcut"
+                title={t("shortcut.offTitle")}
               >
-                Off
+                {t("shortcut.off")}
               </button>
             </div>
           </Row>
 
           {shortcutError && <p className="note note--warn">{shortcutError}</p>}
           {platform.isWayland && (
-            <p className="note">
-              Wayland: global shortcuts only work if the compositor implements the XDG GlobalShortcuts portal.
-            </p>
+            <p className="note">{t("shortcut.wayland")}</p>
           )}
         </div>
 
         <div className="section">
-          <h3 className="section__title">Linux compatibility</h3>
+          <h3 className="section__title">{t("section.linux")}</h3>
 
           <Row
-            label="Safe rendering mode"
-            hint="Disables the WebKitGTK DMABUF renderer at next start (NVIDIA + Wayland flicker)."
+            label={t("safe.label")}
+            hint={t("safe.hint")}
             htmlFor="setting-safe-rendering"
           >
             <Switch
               id="setting-safe-rendering"
-              label="Safe rendering mode"
+              label={t("safe.label")}
               checked={settings.safeRendering}
               disabled={platform.os !== "linux"}
               onChange={next => void toggleSafeRendering(next)}
@@ -365,8 +404,10 @@ export function SettingsPopover({
 
           <p className="note">
             {platform.os === "linux"
-              ? `Session ${platform.sessionType}${platform.safeRenderingActive ? " · DMABUF renderer disabled" : ""}`
-              : "Only meaningful on Linux (WebKitGTK)."}
+              ? `${t("linux.session", { session: platform.sessionType })}${
+                  platform.safeRenderingActive ? t("linux.sessionSafe") : ""
+                }`
+              : t("linux.onlyOnLinux")}
           </p>
         </div>
 
@@ -375,8 +416,8 @@ export function SettingsPopover({
             v{appVersion} · abicus {upstreamRef}
           </span>
           <span className="popover__foot-actions">
-            <button type="button" className="btn" onClick={onReset} title="Restore every default">
-              Reset
+            <button type="button" className="btn" onClick={onReset} title={t("footer.resetTitle")}>
+              {t("footer.reset")}
             </button>
           </span>
         </footer>
