@@ -137,7 +137,7 @@ wsl -d Ubuntu -- bash -lc 'cd ~/abicus-desktop && bash scripts/verify-linux.sh'
 ```bash
 npm run upstream:status                 # record the pinned commit
 git submodule update --remote upstream/abicus
-git diff --submodule=log upstream       # review what changed in Abicus
+git diff --submodule=log -- upstream/abicus   # review what changed in Abicus
 npm run typecheck && npm run build && npm run desktop
 git commit -m "chore(upstream): bump abicus to <sha>"
 ```
