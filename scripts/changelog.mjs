@@ -5,9 +5,9 @@
  *
  *   node scripts/changelog.mjs --version 1.2.0 --previous v1.1.0
  *
- * `release-notes.md` follows the release template: a "Changes" list of commit
- * subjects followed by a "Downloads" section with one table per platform, so
- * every Windows and Linux build is listed with its exact asset name.
+ * `release-notes.md` follows the release template: a "Downloads" section with
+ * one table per platform, every filename linking directly to that release
+ * asset, followed by the "Changes" list of commit subjects.
  * `updater-notes.md` carries only the changes list; it becomes the `notes`
  * field of `latest.json` and therefore the preview in the update prompt.
  *
@@ -137,28 +137,36 @@ if (heading.test(changelog)) {
   console.log(`CHANGELOG.md: added ${version} (${commits.length} commits since ${previous || "the start"})`);
 }
 
-// GitHub release notes: Changes + Downloads tables (one per platform).
+// GitHub release notes: Downloads tables (one per platform) first, then the
+// changelog. Every filename links to the exact asset of this release, so
+// clicking it downloads that file from the GitHub release page.
 const changesBody = commits.length > 0 ? commits.map(commit => `- ${commit.subject} (${commit.sha})`).join("\n") : emptyBody;
+const repo = process.env.GITHUB_REPOSITORY || "FlamingWater35/abicus-desktop";
+const baseUrl = `https://github.com/${repo}/releases/download/v${version}`;
+const link = file => `[\`${file}\`](${baseUrl}/${encodeURIComponent(file)})`;
 const downloads = [
   "### Windows",
   "",
   "| Build | File |",
   "| --- | --- |",
-  `| Installer (NSIS) | \`Abicus_${version}_x64-setup.exe\` |`,
-  `| Installer (MSI) | \`Abicus_${version}_x64_en-US.msi\` |`,
-  `| Portable (unzip and run) | \`AbicusDesktop_${version}_windows-x64_portable.zip\` |`,
+  `| Installer (NSIS) | ${link(`Abicus_${version}_x64-setup.exe`)} |`,
+  `| Installer (MSI) | ${link(`Abicus_${version}_x64_en-US.msi`)} |`,
+  `| Portable (unzip and run) | ${link(`AbicusDesktop_${version}_windows-x64_portable.zip`)} |`,
   "",
   "### Linux",
   "",
   "| Build | File |",
   "| --- | --- |",
-  `| AppImage (single file) | \`Abicus_${version}_amd64.AppImage\` |`,
-  `| Debian package (.deb) | \`Abicus_${version}_amd64.deb\` |`,
-  `| RPM package (.rpm) | \`Abicus-${version}-1.x86_64.rpm\` |`,
-  `| Portable (untar and run) | \`abicus-desktop_${version}_linux-x64_portable.tar.gz\` |`,
+  `| AppImage (single file) | ${link(`Abicus_${version}_amd64.AppImage`)} |`,
+  `| Debian package (.deb) | ${link(`Abicus_${version}_amd64.deb`)} |`,
+  `| RPM package (.rpm) | ${link(`Abicus-${version}-1.x86_64.rpm`)} |`,
+  `| Portable (untar and run) | ${link(`abicus-desktop_${version}_linux-x64_portable.tar.gz`)} |`,
 ].join("\n");
 
-writeFileSync(notesPath, `## Changes\n\n${changesBody}\n\n## Downloads\n\n${downloads}\n\nVerify downloads with \`SHA256SUMS.txt\`.\n`);
+writeFileSync(
+  notesPath,
+  `## Downloads\n\n${downloads}\n\nVerify downloads with ${link("SHA256SUMS.txt")}.\n\n## Changes\n\n${changesBody}\n`,
+);
 // The in-app update prompt gets only the changes, never the download tables.
 writeFileSync(appNotesPath, `${changesBody}\n`);
 

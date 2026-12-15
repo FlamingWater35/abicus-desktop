@@ -165,9 +165,10 @@ wsl -d Ubuntu -- bash -lc 'cd ~/abicus-desktop && bash scripts/verify-linux.sh'
 - **`CHANGELOG.md` is generated** by `scripts/changelog.mjs` from the commits since the previous tag,
   grouped into Added/Fixed/Changed/Maintenance. The hand-written `1.0.0` entry is reused when it already
   exists, so the first release keeps its curated text. The same run writes the GitHub release notes:
-  `## Changes` with one `- subject (sha)` bullet per commit, then `## Downloads` with a table per
-  platform (Windows and Linux) listing each build and asset name, ending with the `SHA256SUMS.txt`
-  verification line. `updater-notes.md` holds only the changes list and is what `latest.json` uses.
+  `## Downloads` with a table per platform (Windows and Linux) listing each build and asset name,
+  each filename a direct link to that release's asset, ending with the `SHA256SUMS.txt` verification
+  line; then `## Changes` with one `- subject (sha)` bullet per commit. `updater-notes.md` holds only
+  the changes list and is what `latest.json` uses.
 - **Portable builds are part of every release**: `scripts/package-portable.ps1` (Windows zip) and
   `scripts/package-portable.sh` (Linux tarball). They are plain directories, no installer.
 - **Updater artifacts are part of every release**: the two bundle jobs need
