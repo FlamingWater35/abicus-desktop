@@ -117,7 +117,9 @@ Each release on the Tags/Releases page attaches these assets plus `SHA256SUMS.tx
 | `Abicus_<version>_x64-setup.exe` | Windows | NSIS installer (per-user, no admin rights) |
 | `Abicus_<version>_x64_en-US.msi` | Windows | MSI installer |
 | `AbicusDesktop_<version>_windows-x64_portable.zip` | Windows | Portable folder: unzip and run |
-| `*.AppImage` / `*.deb` / `*.rpm` | Linux | AppImage, Debian/Ubuntu and Fedora/RHEL packages |
+| `Abicus_<version>_amd64.AppImage` | Linux | AppImage — one executable file |
+| `Abicus_<version>_amd64.deb` | Linux | Debian / Ubuntu package |
+| `Abicus-<version>-1.x86_64.rpm` | Linux | Fedora / RHEL package |
 | `abicus-desktop_<version>_linux-x64_portable.tar.gz` | Linux | Portable folder: untar and run |
 
 **Requirements:** Windows 10/11 x64 with the WebView2 runtime, or Linux x64 with WebKitGTK 4.1 and
