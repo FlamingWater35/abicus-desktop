@@ -50,6 +50,11 @@ export function useWindowScale(): WindowScaleController {
 
       stage.style.width = `${layout.stage.width}px`;
       stage.style.height = `${layout.stage.height}px`;
+      // The content box stays at the calculator's natural size: upstream lays
+      // itself out at 1:1 and the transform below is the only scaling. Leaving
+      // the box to stretch to the stage would scale it twice.
+      content.style.width = `${layout.content.width}px`;
+      content.style.height = `${layout.content.height}px`;
       content.style.transform = `scale(${layout.scale})`;
 
       setScale(current => (percent(current) === percent(layout.scale) ? current : layout.scale));
