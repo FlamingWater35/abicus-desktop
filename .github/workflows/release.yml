@@ -237,7 +237,7 @@ jobs:
         run: |
           node scripts/updater-manifest.mjs \
             --version "${{ needs.version.outputs.version }}" \
-            --notes-file release-notes.md \
+            --notes-file updater-notes.md \
             --dir dist/artifacts
 
       - name: Checksums

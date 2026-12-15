@@ -1,15 +1,19 @@
 #!/usr/bin/env node
 /**
- * Turns the commits since the last release into a CHANGELOG entry and the
- * GitHub release notes.
+ * Turns the commits since the last release into a CHANGELOG.md entry, the
+ * GitHub release notes and the short note shown inside the app updater.
  *
- *   node scripts/changelog.mjs --version 1.0.1 --previous v1.0.0
+ *   node scripts/changelog.mjs --version 1.2.0 --previous v1.1.0
  *
- * Writes the entry into CHANGELOG.md (idempotent: an existing section for the
- * same version is reused, which is how the hand-written 1.0.0 entry survives the
- * first automated release) and the section body into release-notes.md.
+ * `release-notes.md` follows the release template: a "Changes" list of commit
+ * subjects followed by a "Downloads" section with one table per platform, so
+ * every Windows and Linux build is listed with its exact asset name.
+ * `updater-notes.md` carries only the changes list; it becomes the `notes`
+ * field of `latest.json` and therefore the preview in the update prompt.
  *
- * Commits are grouped by their Conventional Commit type:
+ * The CHANGELOG.md entry is idempotent: an existing section for the same
+ * version is reused, which is how the hand-written 1.0.0 entry survives the
+ * first automated release. Commits are grouped by Conventional Commit type:
  *   feat -> Added, fix -> Fixed, perf/refactor -> Changed,
  *   docs/build/ci/chore/test -> Maintenance.
  */
@@ -33,6 +37,7 @@ if (!/^\d+\.\d+\.\d+$/.test(version)) {
 const root = resolve(import.meta.dirname, "..");
 const changelogPath = resolve(root, "CHANGELOG.md");
 const notesPath = resolve(root, arg("notes", "release-notes.md"));
+const appNotesPath = resolve(root, arg("app-notes", "updater-notes.md"));
 const date = arg("date", new Date().toISOString().slice(0, 10));
 // Escape hatch for tests and for environments where spawning git is blocked:
 // a file of `subject|sha` lines takes precedence over reading the repository.
@@ -81,8 +86,8 @@ const commits = log
     const [subject, sha = ""] = line.split("|");
     const match = /^(\w+)(?:\(([^)]+)\))?!?:\s*(.+)$/.exec(subject);
     return match
-      ? { type: match[1].toLowerCase(), scope: match[2] ?? "", text: match[3], sha }
-      : { type: "other", scope: "", text: subject, sha };
+      ? { subject, type: match[1].toLowerCase(), scope: match[2] ?? "", text: match[3], sha }
+      : { subject, type: "other", scope: "", text: subject, sha };
   })
   // The release commit itself is noise in its own changelog.
   .filter(commit => !(commit.type === "chore" && commit.scope === "release"));
@@ -123,22 +128,39 @@ if (heading.test(changelog)) {
     writeFileSync(changelogPath, changelog);
   }
   console.log(`CHANGELOG.md: reusing the existing ${version} section`);
-  writeFileSync(notesPath, `${section}\n`);
 } else {
   const marker = changelog.indexOf("\n## ");
   const head = marker === -1 ? changelog.trimEnd() : changelog.slice(0, marker).trimEnd();
   const rest = marker === -1 ? "" : changelog.slice(marker + 1);
   changelog = `${head}\n\n${entry}\n${rest}`.replace(/\n{3,}/g, "\n\n");
   writeFileSync(changelogPath, changelog);
-  writeFileSync(notesPath, entry);
   console.log(`CHANGELOG.md: added ${version} (${commits.length} commits since ${previous || "the start"})`);
 }
 
-writeFileSync(
-  notesPath,
-  `${readFileSync(notesPath, "utf8").trimEnd()}\n\n---\n\n` +
-    "Installers are attached below. The portable package is a plain directory: unzip (or untar) and run.\n" +
-    "Verify the downloads against `SHA256SUMS.txt`.\n",
-);
+// GitHub release notes: Changes + Downloads tables (one per platform).
+const changesBody = commits.length > 0 ? commits.map(commit => `- ${commit.subject} (${commit.sha})`).join("\n") : emptyBody;
+const downloads = [
+  "### Windows",
+  "",
+  "| Build | File |",
+  "| --- | --- |",
+  `| Installer (NSIS) | \`Abicus_${version}_x64-setup.exe\` |`,
+  `| Installer (MSI) | \`Abicus_${version}_x64_en-US.msi\` |`,
+  `| Portable (unzip and run) | \`AbicusDesktop_${version}_windows-x64_portable.zip\` |`,
+  "",
+  "### Linux",
+  "",
+  "| Build | File |",
+  "| --- | --- |",
+  `| AppImage (single file) | \`Abicus_${version}_amd64.AppImage\` |`,
+  `| Debian package (.deb) | \`Abicus_${version}_amd64.deb\` |`,
+  `| RPM package (.rpm) | \`Abicus-${version}-1.x86_64.rpm\` |`,
+  `| Portable (untar and run) | \`abicus-desktop_${version}_linux-x64_portable.tar.gz\` |`,
+].join("\n");
+
+writeFileSync(notesPath, `## Changes\n\n${changesBody}\n\n## Downloads\n\n${downloads}\n\nVerify downloads with \`SHA256SUMS.txt\`.\n`);
+// The in-app update prompt gets only the changes, never the download tables.
+writeFileSync(appNotesPath, `${changesBody}\n`);
 
 console.log(`release notes -> ${notesPath}`);
+console.log(`updater notes -> ${appNotesPath}`);

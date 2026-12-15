@@ -3,7 +3,7 @@
  * Builds the static `latest.json` consumed by tauri-plugin-updater from the
  * signed release artifacts.
  *
- *   node scripts/updater-manifest.mjs --version 1.1.0 --notes-file release-notes.md --dir dist/artifacts
+ *   node scripts/updater-manifest.mjs --version 1.2.0 --notes-file updater-notes.md --dir dist/artifacts
  *
  * Only bundle types that can actually install themselves in place are listed:
  * NSIS (per-user, silent) on Windows and AppImage/deb/rpm on Linux. MSI and

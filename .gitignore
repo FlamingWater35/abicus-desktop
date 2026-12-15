@@ -32,6 +32,7 @@ Thumbs.db
 .wsl/
 dist/artifacts/
 release-notes.md
+updater-notes.md
 
 # Scratch files from local debugging
 shot*.png
