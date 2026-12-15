@@ -1,7 +1,7 @@
 {
   "name": "abicus-desktop",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "Lightweight cross-platform desktop shell for Abicus (Tauri v2)",
   "license": "MIT",
@@ -20,6 +20,7 @@
     "verify:linux": "bash scripts/verify-linux.sh",
     "set-version": "node scripts/set-version.mjs",
     "changelog": "node scripts/changelog.mjs",
+    "updater:manifest": "node scripts/updater-manifest.mjs",
     "bundle": "tauri build",
     "tauri": "tauri",
     "icons": "python scripts/generate_icons.py",

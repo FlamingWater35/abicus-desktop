@@ -11,6 +11,7 @@ mod platform;
 mod settings;
 mod shortcuts;
 mod tray;
+mod updater;
 
 /// Settings cached in memory so window events (close, tray menu) do not have
 /// to read the store on every callback.
@@ -31,6 +32,7 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_store::Builder::default().build())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_window_state::Builder::default()
                 .with_state_flags(state_flags)
@@ -41,6 +43,7 @@ pub fn run() {
             settings: Mutex::new(early),
         })
         .manage(aspect::AspectLock::new())
+        .manage(updater::UpdaterState::default())
         .invoke_handler(tauri::generate_handler![
             commands::get_settings,
             commands::set_settings,
@@ -49,6 +52,9 @@ pub fn run() {
             commands::set_safe_rendering,
             commands::request_close,
             commands::set_window_chrome,
+            updater::check_for_update,
+            updater::download_update,
+            updater::install_update,
         ])
         .setup(|app| {
             let handle = app.handle().clone();

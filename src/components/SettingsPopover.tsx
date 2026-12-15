@@ -8,6 +8,8 @@ import type { PlatformInfo } from "@/lib/platform";
 import { WINDOW_PRESETS, presetHeight } from "@/lib/presets";
 import type { WindowPreset } from "@/lib/presets";
 import type { CloseBehavior, Settings, ThemePreference } from "@/lib/settings";
+import type { UpdaterController } from "@/hooks/useUpdater";
+import { UpdatePanel } from "./UpdatePanel";
 
 interface SettingsPopoverProps {
   open: boolean;
@@ -15,6 +17,7 @@ interface SettingsPopoverProps {
   platform: PlatformInfo;
   appVersion: string;
   upstreamRef: string;
+  updater: UpdaterController;
   update(patch: Partial<Settings>): void;
   onReset(): void;
   onClose(): void;
@@ -175,6 +178,7 @@ export function SettingsPopover({
   platform,
   appVersion,
   upstreamRef,
+  updater,
   update,
   onReset,
   onClose,
@@ -224,6 +228,8 @@ export function SettingsPopover({
             ×
           </button>
         </header>
+
+        <UpdatePanel updater={updater} appVersion={appVersion} onClose={onClose} />
 
         <div className="section">
           <h3 className="section__title">Window &amp; behaviour</h3>

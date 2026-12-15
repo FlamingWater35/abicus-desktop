@@ -61,6 +61,9 @@
   window buttons, plus a system tray and a configurable global summon shortcut (`Ctrl+Alt+A`).
 - **Window options** — always-on-top, adjustable opacity (60–100%), light/dark theme, native system
   titlebar for tiling-WM users, size presets and persisted size/position.
+- **Stays up to date** — checks GitHub Releases in the background; when a new version is found the
+  settings gear gets a dot. Open Settings to download it with live progress, confirm the restart and
+  let the app update and relaunch itself silently.
 - **Windows and Linux** — MSI/NSIS installers and a portable zip on Windows; AppImage, `.deb`,
   `.rpm` and a portable tarball on Linux. Releases are built by CI from tags.
 
@@ -86,6 +89,7 @@ All settings live in the **⚙ Settings** popover and persist across restarts.
 | **Theme** | System | Light / dark shell chrome; Abicus itself stays light. |
 | **Summon shortcut** | `Ctrl+Alt+A` | Global show/hide hotkey; **Set** / **Off** to change or disable. |
 | **Safe rendering mode** | off | Linux only. Fixes NVIDIA + Wayland flicker; takes effect after a restart. |
+| **Updates** | auto | Checks for a newer release shortly after launch and shows an update button, download progress and restart confirmation. |
 
 </details>
 
@@ -94,7 +98,7 @@ All settings live in the **⚙ Settings** popover and persist across restarts.
 | Control | Action |
 | :--- | :--- |
 | Scale readout | Current size; resize the window to change it |
-| 📌 / 📋 / ⚙ | Always-on-top / copy last result / settings |
+| 📌 / 📋 / ⚙ | Always-on-top / copy last result / settings (a dot on ⚙ means an update is available) |
 | Minimise, ✕ | Window buttons (hidden when the native titlebar is on) |
 | Double-click title bar | Maximise / restore |
 | `Ctrl+Shift+C` | Copy the last result |
@@ -124,6 +128,10 @@ Each release on the Tags/Releases page attaches these assets plus `SHA256SUMS.tx
 
 **Requirements:** Windows 10/11 x64 with the WebView2 runtime, or Linux x64 with WebKitGTK 4.1 and
 GTK 3.
+
+**Automatic updates:** the NSIS setup `.exe` and the Linux AppImage / `.deb` / `.rpm` packages update
+themselves from **Settings → Updates**. The MSI and portable packages are not in the update manifest;
+download their newest build from the Releases page instead.
 
 ### 💻 Development Setup (From Source)
 

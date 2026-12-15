@@ -14,6 +14,7 @@ import { usePlatform } from "@/hooks/usePlatform";
 import { useSettings } from "@/hooks/useSettings";
 import { useShellShortcuts } from "@/hooks/useShellShortcuts";
 import { useResolvedTheme } from "@/hooks/useTheme";
+import { useUpdater } from "@/hooks/useUpdater";
 import { useWindowScale } from "@/hooks/useWindowScale";
 import { useMaximized } from "@/hooks/useWindowState";
 import { NATIVE_TITLEBAR_HEIGHT, TITLEBAR_HEIGHT } from "@/lib/constants";
@@ -61,6 +62,7 @@ export function DesktopShell() {
   const theme = useResolvedTheme(settings.theme);
   const maximized = useMaximized();
   const answer = useAnswer();
+  const updater = useUpdater();
   const { containerRef, stageRef, contentRef, scale } = useWindowScale();
 
   // The native side keeps the window on the calculator's ratio, and it needs to
@@ -121,6 +123,8 @@ export function DesktopShell() {
         pinned={settings.alwaysOnTop}
         canCopy={answer.result !== null}
         nativeTitlebar={settings.nativeTitlebar}
+        updateAvailable={updater.updateAvailable}
+        updateVersion={updater.info?.version ?? null}
         onTogglePin={() => update({ alwaysOnTop: !settings.alwaysOnTop })}
         onCopyResult={copyResult}
         onOpenSettings={() => setPopoverOpen(open => !open)}
@@ -150,6 +154,7 @@ export function DesktopShell() {
         platform={platform}
         appVersion={APP_VERSION}
         upstreamRef={__GIT_REF__}
+        updater={updater}
         update={update}
         onReset={reset}
         onClose={closeOverlay}

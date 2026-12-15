@@ -7,6 +7,8 @@ interface TitleBarProps {
   pinned: boolean;
   canCopy: boolean;
   nativeTitlebar: boolean;
+  updateAvailable: boolean;
+  updateVersion: string | null;
   onTogglePin(): void;
   onCopyResult(): void;
   onOpenSettings(): void;
@@ -27,6 +29,8 @@ export function TitleBar({
   pinned,
   canCopy,
   nativeTitlebar,
+  updateAvailable,
+  updateVersion,
   onTogglePin,
   onCopyResult,
   onOpenSettings,
@@ -78,8 +82,15 @@ export function TitleBar({
           <CopyIcon />
         </button>
 
-        <button type="button" className="tb-btn" onClick={onOpenSettings} title="Settings">
+        <button
+          type="button"
+          className="tb-btn"
+          onClick={onOpenSettings}
+          title={updateAvailable ? `Settings — update ${updateVersion ?? ""} available`.trim() : "Settings"}
+          aria-label={updateAvailable ? "Settings, update available" : "Settings"}
+        >
           <GearIcon />
+          {updateAvailable && <span className="tb-btn__badge" aria-hidden />}
         </button>
       </div>
 

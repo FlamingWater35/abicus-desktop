@@ -2,6 +2,7 @@ import type { Settings } from "./settings";
 import { normalizeSettings } from "./settings";
 import type { PlatformInfo } from "./platform";
 import { FALLBACK_PLATFORM } from "./platform";
+import type { UpdateInfo, UpdateProgress } from "./updater";
 
 const STORAGE_KEY = "abicus-desktop:settings";
 
@@ -64,4 +65,28 @@ export async function applyGlobalShortcut(accelerator: string | null): Promise<s
 export async function setSafeRendering(enabled: boolean): Promise<boolean> {
   const requiresRestart = await call<boolean>("set_safe_rendering", { enabled });
   return requiresRestart ?? false;
+}
+
+/** Asks the Rust updater for a newer release. Throws when the network fails. */
+export async function checkForUpdate(): Promise<UpdateInfo | undefined> {
+  return call<UpdateInfo>("check_for_update");
+}
+
+/** Downloads and signature-verifies the pending update without installing it. */
+export async function downloadUpdate(): Promise<void> {
+  await call<void>("download_update");
+}
+
+/** Installs the downloaded update and relaunches the app. */
+export async function installUpdate(): Promise<void> {
+  await call<void>("install_update");
+}
+
+/** Subscribes to download progress; returns the unlisten function. */
+export async function onUpdateProgress(
+  handler: (progress: UpdateProgress) => void,
+): Promise<(() => void) | undefined> {
+  if (!isTauri) return undefined;
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen<UpdateProgress>("updater:progress", event => handler(event.payload));
 }
