@@ -124,6 +124,8 @@ body {
 .scale-pill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: 42px;
   height: 18px;
   margin-left: 2px;
   padding: 0 6px;
@@ -132,6 +134,7 @@ body {
   background: transparent;
   color: var(--shell-muted);
   font: 500 10.5px/1 var(--shell-mono);
+  font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
   cursor: default;
   user-select: none;
@@ -197,29 +200,32 @@ body {
 }
 
 .stage-area {
+  position: relative;
   flex: 1 1 auto;
-  display: grid;
-  place-items: center;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
 }
 
 .stage {
-  position: relative;
-  flex: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
 }
 
 /* Fixed-size box that the CSS transform scales; the origin is top-left so the
- * scaled size equals `stage` exactly (no sub-pixel drift on resize). The size
- * is also written by `useWindowScale`; the CSS default keeps the first paint
- * from stretching the upstream layout to the stage width before the hook runs. */
+ * scaled size matches the stage area exactly (no sub-pixel drift on resize).
+ * The size is fixed here; `useWindowScale` only changes the transform, which
+ * stays on the compositor instead of forcing a layout of the calculator. */
 .stage__content {
+  position: absolute;
+  top: 0;
+  left: 0;
   width: 416px;
   height: 616px;
   transform-origin: top left;
   will-change: transform;
-  contain: layout style;
+  contain: layout paint style;
 }
 
 

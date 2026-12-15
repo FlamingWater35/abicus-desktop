@@ -34,10 +34,6 @@ const WMSZ_TOPRIGHT: u32 = 5;
 const WMSZ_BOTTOM: u32 = 6;
 const WMSZ_BOTTOMLEFT: u32 = 7;
 
-/// `GetWindowRect` includes the invisible border a resizable window keeps even
-/// when it is undecorated (16 x 9 px at 100% on Windows 11).
-const MIN_CHANGE: i32 = 2;
-
 const SUBCLASS_ID: usize = 0x4142_4353; // "ABCS"
 
 #[repr(C)]
@@ -62,6 +58,7 @@ extern "system" {
 extern "system" {
     fn GetClientRect(hwnd: Hwnd, rect: *mut Rect) -> i32;
     fn GetWindowRect(hwnd: Hwnd, rect: *mut Rect) -> i32;
+    fn GetDpiForWindow(hwnd: Hwnd) -> u32;
 }
 
 /// Shell header height in tenths of a logical pixel (32.0 is the default).
@@ -147,7 +144,7 @@ unsafe extern "system" fn sizing_proc(
                 *last = Some(Instant::now());
             }
             let rect = &mut *(lparam as *mut Rect);
-            if constrain(wparam as u32, rect) {
+            if constrain(hwnd, wparam as u32, rect) {
                 return 1; // TRUE: the window manager uses the corrected rectangle
             }
             DefSubclassProc(hwnd, msg, wparam, lparam)
@@ -182,13 +179,17 @@ unsafe fn measure(hwnd: Hwnd) {
 
 /// Rewrites `rect` (a proposed window rectangle) so the client area keeps the
 /// calculator's shape. Returns whether the rectangle changed.
-unsafe fn constrain(edge: u32, rect: &mut Rect) -> bool {
+unsafe fn constrain(hwnd: Hwnd, edge: u32, rect: &mut Rect) -> bool {
     let original = *rect;
     let (frame_width, frame_height) = FRAME.lock().map(|frame| *frame).unwrap_or((0, 0));
+    // `GetClientRect`/`GetWindowRect` are physical pixels; the header height and
+    // the minimum width are logical, so scale them by the window's DPI.
+    let dpi = GetDpiForWindow(hwnd);
+    let dpi_scale = if dpi == 0 { 1.0 } else { dpi as f64 / 96.0 };
 
     let client_width = (rect.right - rect.left - frame_width).max(1);
     let client_height = (rect.bottom - rect.top - frame_height).max(1);
-    let chrome = CHROME_TENTHS.load(Ordering::Relaxed) as f64 / 10.0;
+    let chrome = CHROME_TENTHS.load(Ordering::Relaxed) as f64 / 10.0 * dpi_scale;
 
     let width_leads = match LEADER.load(Ordering::Relaxed) {
         1 => true,
@@ -210,24 +211,23 @@ unsafe fn constrain(edge: u32, rect: &mut Rect) -> bool {
         }
     };
 
-    let (target_width, mut target_height) = if width_leads {
-        (
-            client_width,
-            (client_width as f64 / ASPECT + chrome).round() as i32,
-        )
+    let (target_width, target_height) = if width_leads {
+        (client_width as f64, client_width as f64 / ASPECT + chrome)
     } else {
         (
-            ((client_height as f64 - chrome) * ASPECT).round() as i32,
-            client_height,
+            (client_height as f64 - chrome) * ASPECT,
+            client_height as f64,
         )
     };
 
-    let target_width = if target_width < MIN_WIDTH {
-        target_height = (MIN_WIDTH as f64 / ASPECT + chrome).round() as i32;
-        MIN_WIDTH
+    let min_width = MIN_WIDTH as f64 * dpi_scale;
+    let (target_width, target_height) = if target_width < min_width {
+        (min_width, min_width / ASPECT + chrome)
     } else {
-        target_width
+        (target_width, target_height)
     };
+    let target_width = target_width.round() as i32;
+    let target_height = target_height.round() as i32;
 
     if target_height < 40 || target_width < 40 {
         return false;
@@ -235,17 +235,6 @@ unsafe fn constrain(edge: u32, rect: &mut Rect) -> bool {
 
     let outer_width = target_width + frame_width;
     let outer_height = target_height + frame_height;
-
-    // Close enough: rewriting the rectangle for a pixel or two would make the
-    // window manager and this hook trade single-pixel changes every frame.
-    let width_off = (outer_width - (rect.right - rect.left)).abs();
-    let height_off = (outer_height - (rect.bottom - rect.top)).abs();
-    if width_off < MIN_CHANGE && height_off < MIN_CHANGE {
-        if let Ok(mut last) = LAST_CLIENT.lock() {
-            *last = (target_width, target_height);
-        }
-        return false;
-    }
 
     // Height: move the edge the user is dragging, otherwise grow downwards.
     if matches!(edge, WMSZ_TOP | WMSZ_TOPLEFT | WMSZ_TOPRIGHT) {

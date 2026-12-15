@@ -14,9 +14,8 @@ export interface WindowScaleController {
   scale: number;
 }
 
-function percent(scale: number): number {
-  return Math.round(scale * 100);
-}
+/** How long the resize has to pause before the percentage readout catches up. */
+const READOUT_SETTLE_MS = 80;
 
 /**
  * Scales the calculator to the window.
@@ -24,11 +23,12 @@ function percent(scale: number): number {
  * The geometry is written straight to the DOM inside the `ResizeObserver`
  * callback instead of going through React state: observations are delivered
  * before paint, so the scaled calculator and the resized window land in the same
- * frame. A state update per frame would render the whole calculator subtree at
- * the drag rate, which is what makes a window resize stutter.
+ * frame. Only the composited `transform` of the fixed-size content box is
+ * touched — no box sizes change, so resizing needs no layout pass in the page.
  *
- * The React state is only the readout in the title bar, and it changes when the
- * rounded percentage does â€” a handful of renders per drag, not per frame.
+ * The React state is only the readout in the title bar. Publishing it on every
+ * frame re-rendered the shell at drag rate and stole main-thread time from the
+ * compositor, so it is published once the drag pauses (and once on mount).
  */
 export function useWindowScale(): WindowScaleController {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -42,29 +42,43 @@ export function useWindowScale(): WindowScaleController {
     const content = contentRef.current;
     if (!container || !stage || !content) return;
 
-    const apply = () => {
+    let initial = true;
+    let settleTimer: number | undefined;
+
+    const apply = (width: number, height: number) => {
       const layout: Layout = computeLayout({
-        width: container.clientWidth,
-        height: container.clientHeight,
+        width,
+        height,
       });
 
-      stage.style.width = `${layout.stage.width}px`;
-      stage.style.height = `${layout.stage.height}px`;
-      // The content box stays at the calculator's natural size: upstream lays
-      // itself out at 1:1 and the transform below is the only scaling. Leaving
-      // the box to stretch to the stage would scale it twice.
-      content.style.width = `${layout.content.width}px`;
-      content.style.height = `${layout.content.height}px`;
-      content.style.transform = `scale(${layout.scale})`;
+      // The content box stays at the calculator's natural size (set in CSS):
+      // upstream lays itself out at 1:1 and this transform is the only scaling.
+      content.style.transform = `translate3d(${layout.offset.x}px, ${layout.offset.y}px, 0) scale(${layout.scale})`;
 
-      setScale(current => (percent(current) === percent(layout.scale) ? current : layout.scale));
+      if (initial) {
+        initial = false;
+        setScale(layout.scale);
+        return;
+      }
+
+      window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(() => setScale(layout.scale), READOUT_SETTLE_MS);
     };
 
-    apply();
-    const observer = new ResizeObserver(apply);
+    apply(container.clientWidth, container.clientHeight);
+    const observer = new ResizeObserver(entries => {
+      const entry = entries[entries.length - 1];
+      if (!entry) return;
+      // `contentRect` is already measured; reading clientWidth here would force
+      // another layout inside the resize frame.
+      apply(entry.contentRect.width, entry.contentRect.height);
+    });
     observer.observe(container);
 
-    return () => observer.disconnect();
+    return () => {
+      window.clearTimeout(settleTimer);
+      observer.disconnect();
+    };
   }, []);
 
   return { containerRef, stageRef, contentRef, scale };
