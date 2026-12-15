@@ -612,6 +612,7 @@ body {
 
 .update__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   margin-top: 1px;

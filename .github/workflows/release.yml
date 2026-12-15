@@ -48,6 +48,9 @@ jobs:
           if [ "$REF_TYPE" = "tag" ]; then
             version=${REF_NAME#v}
             from_tag=true
+            # For a tag build the newest reachable tag is the tag being
+            # released, so the changelog must compare against its parent.
+            previous=$(git describe --tags --abbrev=0 "${REF_NAME}^" 2>/dev/null || true)
           elif [ -n "${INPUT_VERSION:-}" ]; then
             version=$(echo "$INPUT_VERSION" | sed 's/^v//')
             from_tag=false
