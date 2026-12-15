@@ -30,7 +30,13 @@ function patch(file, replacer) {
   }
   const before = readFileSync(path, "utf8");
   const after = replacer(before);
-  if (after === before) throw new Error(`nothing to patch in ${file}`);
+  if (after === before) {
+    // Re-running a release for the version the repository already carries must
+    // succeed: the tag-driven workflow calls this with the tag's version, and
+    // the bump commit is created only when something actually changed.
+    console.log(`${file} -> already ${version}`);
+    return;
+  }
   writeFileSync(path, after);
   console.log(`${file} -> ${version}`);
 }
