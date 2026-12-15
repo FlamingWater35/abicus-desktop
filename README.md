@@ -135,7 +135,8 @@ GTK 3.
 
 **Automatic updates:** the NSIS setup `.exe` and the Linux AppImage / `.deb` / `.rpm` packages update
 themselves from **Settings → Updates**. The MSI and portable packages are not in the update manifest;
-download their newest build from the Releases page instead.
+when a newer release is detected they show a **View latest release** button that opens the Releases
+page instead of downloading.
 
 ### 💻 Development Setup (From Source)
 

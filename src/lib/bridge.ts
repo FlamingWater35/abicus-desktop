@@ -82,6 +82,11 @@ export async function installUpdate(): Promise<void> {
   await call<void>("install_update");
 }
 
+/** Opens the latest release page for builds that cannot self-update. */
+export async function openReleasePage(): Promise<void> {
+  await call<void>("open_release_page");
+}
+
 /** Subscribes to download progress; returns the unlisten function. */
 export async function onUpdateProgress(
   handler: (progress: UpdateProgress) => void,

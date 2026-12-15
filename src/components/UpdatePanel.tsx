@@ -15,7 +15,17 @@ interface UpdatePanelProps {
  * user confirms, so closing the popover never leaves a half-applied update.
  */
 export function UpdatePanel({ updater, appVersion, t, onClose }: UpdatePanelProps) {
-  const { phase, info, progress, error, check, startDownload, restartAndInstall, retry } = updater;
+  const {
+    phase,
+    info,
+    progress,
+    error,
+    check,
+    startDownload,
+    restartAndInstall,
+    viewRelease,
+    retry,
+  } = updater;
   const version = info?.version ?? null;
   const percent = progressPercent(progress);
   const notes = summarizeNotes(info?.notes ?? null);
@@ -68,11 +78,22 @@ export function UpdatePanel({ updater, appVersion, t, onClose }: UpdatePanelProp
             {t("updates.available", { version: version ?? "" })}
           </p>
           {notes && <p className="update__notes">{notes}</p>}
-          <div className="update__actions">
-            <button type="button" className="btn btn--primary" onClick={() => startDownload()}>
-              {t("updates.updateNow")}
-            </button>
-          </div>
+          {info?.supported === false ? (
+            <>
+              <p className="update__text">{t("updates.unsupported")}</p>
+              <div className="update__actions">
+                <button type="button" className="btn btn--primary" onClick={() => viewRelease()}>
+                  {t("updates.viewRelease")}
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="update__actions">
+              <button type="button" className="btn btn--primary" onClick={() => startDownload()}>
+                {t("updates.updateNow")}
+              </button>
+            </div>
+          )}
         </div>
       )}
 

@@ -29,6 +29,7 @@ import {
   resizeTo,
   setTrayLanguage,
   setWindowChrome,
+  showMainWindow,
   toggleMaximize,
 } from "@/lib/window";
 
@@ -63,7 +64,7 @@ const Calculator = memo(function Calculator() {
  * on its aspect ratio, so the keys always reach the edges with no empty space.
  */
 export function DesktopShell() {
-  const { settings, update, reset } = useSettings();
+  const { settings, ready, update, reset } = useSettings();
   const platform = usePlatform();
   const [popoverOpen, setPopoverOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -78,6 +79,7 @@ export function DesktopShell() {
   const answer = useAnswer();
   const updater = useUpdater();
   const { containerRef, stageRef, contentRef, scale } = useWindowScale();
+  const revealed = useRef(false);
 
   // The native side keeps the window on the calculator's ratio, and it needs to
   // know how much of the client area the shell chrome takes to do that.
@@ -85,6 +87,26 @@ export function DesktopShell() {
   useEffect(() => {
     void setWindowChrome(chromeHeight);
   }, [chromeHeight]);
+
+  // The native window is created hidden so it cannot flash at the centered
+  // startup position before the saved bounds are restored. Reveal it only once
+  // the persisted settings are loaded, the header height is reported and the
+  // first layout has been painted.
+  useEffect(() => {
+    if (!ready || revealed.current) return;
+    let cancelled = false;
+    void setWindowChrome(chromeHeight).finally(() => {
+      if (cancelled) return;
+      window.requestAnimationFrame(() => {
+        if (cancelled) return;
+        revealed.current = true;
+        void showMainWindow();
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, chromeHeight]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;

@@ -53,6 +53,8 @@ pub fn run() {
             commands::request_close,
             commands::set_window_chrome,
             commands::set_tray_language,
+            commands::show_main_window,
+            commands::open_release_page,
             updater::check_for_update,
             updater::download_update,
             updater::install_update,
@@ -75,6 +77,17 @@ pub fn run() {
                 // A missing tray must never prevent the calculator from starting.
                 eprintln!("[abicus-desktop] tray unavailable: {error}");
             }
+
+            // The window starts hidden (`visible: false`) and the shell shows it
+            // after the restored bounds and the first rendered frame are ready.
+            // If the webview fails to get that far, reveal it anyway.
+            let fallback = handle.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(4));
+                if !commands::window_shown() {
+                    commands::reveal_main_window(&fallback);
+                }
+            });
 
             Ok(())
         })

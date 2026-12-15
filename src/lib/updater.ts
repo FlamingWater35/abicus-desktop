@@ -2,7 +2,11 @@
 export interface UpdateInfo {
   currentVersion: string;
   available: boolean;
-  /** False for builds that are not in the release manifest (portable, MSI). */
+  /**
+   * False for builds that are not in the release manifest (portable, MSI).
+   * They cannot install an update themselves, but `available` may still be true
+   * when a newer release exists, so the UI links to that release instead.
+   */
   supported: boolean;
   version: string | null;
   notes: string | null;

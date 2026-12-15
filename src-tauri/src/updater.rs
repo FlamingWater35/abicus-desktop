@@ -26,7 +26,8 @@ pub struct UpdateInfo {
     pub current_version: String,
     pub available: bool,
     /// Whether this build can update itself at all. Portable and MSI builds are
-    /// not in the release manifest, so they only report "no update".
+    /// not in the release manifest, so they cannot install an update themselves;
+    /// they still report a newer release so the UI can link to it.
     pub supported: bool,
     pub version: Option<String>,
     pub notes: Option<String>,
@@ -41,6 +42,73 @@ struct UpdateProgress {
 
 fn lock_error() -> String {
     "updater state is unavailable".to_string()
+}
+
+/// Manifest key of the package format this platform *could* install if the
+/// build itself were updatable. MSI and portable builds use the same platform
+/// release, so their version check goes through the NSIS/AppImage entry; they
+/// never download or install it.
+fn fallback_target() -> Option<String> {
+    let base = tauri_plugin_updater::target()?;
+    #[cfg(target_os = "windows")]
+    return Some(format!("{base}-nsis"));
+    #[cfg(target_os = "linux")]
+    return Some(format!("{base}-appimage"));
+    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    {
+        let _ = base;
+        None
+    }
+}
+
+/// Checks the release manifest for unsupported builds: the current target is
+/// not in it, but the platform's installable format is. Only version and notes
+/// are returned, and the pending update stays empty so download/install cannot
+/// be reached from the UI.
+async fn check_unsupported(
+    app: &AppHandle,
+    state: &State<'_, UpdaterState>,
+    current_version: String,
+) -> Result<UpdateInfo, String> {
+    if let Ok(mut pending) = state.pending.lock() {
+        *pending = None;
+    }
+
+    let Some(target) = fallback_target() else {
+        return Ok(UpdateInfo {
+            current_version,
+            available: false,
+            supported: false,
+            version: None,
+            notes: None,
+        });
+    };
+
+    let update = app
+        .updater_builder()
+        .target(target)
+        .build()
+        .map_err(|error| error.to_string())?
+        .check()
+        .await
+        .map_err(|error| error.to_string())?;
+
+    Ok(match update {
+        Some(update) => UpdateInfo {
+            current_version,
+            available: true,
+            supported: false,
+            version: Some(update.version.clone()),
+            notes: update.body.clone(),
+        },
+        None => UpdateInfo {
+            current_version,
+            available: false,
+            supported: false,
+            version: None,
+            notes: None,
+        },
+    })
 }
 
 /// Checks the release manifest for a newer version and keeps it for the
@@ -58,15 +126,7 @@ pub async fn check_for_update(
         Ok(update) => update,
         Err(tauri_plugin_updater::Error::TargetsNotFound(_))
         | Err(tauri_plugin_updater::Error::TargetNotFound(_)) => {
-            let mut pending = state.pending.lock().map_err(|_| lock_error())?;
-            *pending = None;
-            return Ok(UpdateInfo {
-                current_version,
-                available: false,
-                supported: false,
-                version: None,
-                notes: None,
-            });
+            return check_unsupported(&app, &state, current_version).await;
         }
         Err(error) => return Err(error.to_string()),
     };

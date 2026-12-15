@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { checkForUpdate, downloadUpdate, installUpdate, isTauri, onUpdateProgress } from "@/lib/bridge";
+import {
+  checkForUpdate,
+  downloadUpdate,
+  installUpdate,
+  isTauri,
+  onUpdateProgress,
+  openReleasePage,
+} from "@/lib/bridge";
 import type { UpdateInfo, UpdateProgress } from "@/lib/updater";
 
 export type UpdatePhase =
@@ -25,6 +32,8 @@ export interface UpdaterController {
   check(): void;
   startDownload(): void;
   restartAndInstall(): void;
+  /** Opens the latest release page (unsupported builds cannot self-update). */
+  viewRelease(): void;
   retry(): void;
 }
 
@@ -73,10 +82,10 @@ export function useUpdater(): UpdaterController {
         return;
       }
       setInfo(result);
-      if (!result.supported) {
-        go("unsupported");
-      } else if (result.available && result.version) {
+      if (result.available && result.version) {
         go("available");
+      } else if (!result.supported) {
+        go("unsupported");
       } else {
         go("uptodate");
       }
@@ -133,6 +142,16 @@ export function useUpdater(): UpdaterController {
     }
   }, [failedAction, info, restartAndInstall, runCheck, startDownload]);
 
+  const viewRelease = useCallback(async () => {
+    try {
+      await openReleasePage();
+    } catch (reason) {
+      setFailedAction("check");
+      setError(errorMessage(reason));
+      go("error");
+    }
+  }, [go]);
+
   // Automatic check shortly after launch (one per mount; StrictMode re-runs the
   // effect, which simply replaces the timer).
   useEffect(() => {
@@ -167,6 +186,7 @@ export function useUpdater(): UpdaterController {
     check: () => void runCheck(true),
     startDownload: () => void startDownload(),
     restartAndInstall: () => void restartAndInstall(),
+    viewRelease: () => void viewRelease(),
     retry,
   };
 }

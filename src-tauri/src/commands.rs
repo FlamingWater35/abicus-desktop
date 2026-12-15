@@ -1,8 +1,32 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::platform::{self, PlatformInfo};
 use crate::settings::{self, Settings};
 use crate::{shortcuts, AppState};
+
+/// Public releases page used by builds that cannot install updates themselves.
+const RELEASES_URL: &str = "https://github.com/FlamingWater35/abicus-desktop/releases/latest";
+
+/// Set once the shell (or the startup fallback) has revealed the window.
+static WINDOW_SHOWN: AtomicBool = AtomicBool::new(false);
+
+/// Reveals the main window after the webview has painted its first frame.
+///
+/// The window is created hidden so the centered, still-empty window does not
+/// flash before the window-state plugin moves it to its restored position.
+pub fn reveal_main_window(app: &AppHandle) {
+    WINDOW_SHOWN.store(true, Ordering::SeqCst);
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+pub fn window_shown() -> bool {
+    WINDOW_SHOWN.load(Ordering::SeqCst)
+}
 
 #[tauri::command]
 pub fn get_settings(app: AppHandle) -> Settings {
@@ -104,4 +128,18 @@ pub fn set_window_chrome(app: AppHandle, height: f64) {
 #[tauri::command]
 pub fn set_tray_language(app: AppHandle, language: String) -> Result<(), String> {
     crate::tray::set_language(&app, &language).map_err(|error| error.to_string())
+}
+
+/// Called by the shell once persisted settings are loaded and the first layout
+/// has been applied, so the window becomes visible already sized and themed.
+#[tauri::command]
+pub fn show_main_window(app: AppHandle) {
+    reveal_main_window(&app);
+}
+
+/// Opens the latest release page in the default browser. Used by builds that
+/// cannot self-update (MSI, portable) when a newer version exists.
+#[tauri::command]
+pub fn open_release_page() -> Result<(), String> {
+    platform::open_url(RELEASES_URL)
 }

@@ -70,7 +70,7 @@ resolve through `vite/upstream-assets.ts`.
 | You want to… | Touch |
 | --- | --- |
 | Change the fit-to-window math | `src/lib/layout.ts`; `src/hooks/useWindowScale.ts` measures |
-| Change how the window keeps the calculator's ratio | `src-tauri/src/aspect.rs` (all platforms, on every `Resized`) and `src-tauri/src/aspect_win.rs` (`WM_SIZING` interception) |
+| Change how the window keeps the calculator's ratio or paces resize messages | `src-tauri/src/aspect.rs` (all platforms, on every `Resized`) and `src-tauri/src/aspect_win.rs` (`WM_SIZING` interception, `WM_SIZE` coalescing) |
 | Add a title bar control | `src/components/TitleBar.tsx` + `src/styles/shell.css`; wire the handler in `src/shell/DesktopShell.tsx` |
 | Add a setting | the two `Settings` schemas, `src/components/SettingsPopover.tsx`, and *if native* a command in `src-tauri/src/commands.rs` |
 | Change window behaviour (close, tray, decorations) | `src-tauri/src/lib.rs`, `commands.rs`, `tray.rs` |
@@ -96,6 +96,16 @@ resolve through `vite/upstream-assets.ts`.
   them in dev and emits them into `dist`; do not copy fonts into the repository.
 - **Window state** is handled by `tauri-plugin-window-state`; `rememberBounds` only changes the flags
   computed in `run()` before the builder starts, so it is read through `settings::load_early()`.
+- **Window startup is hidden by construction.** `tauri.conf.json` sets `visible: false`. The shell
+  calls `show_main_window` only after settings are loaded and the chrome height/theme are applied
+  (on the next animation frame), and `lib.rs` arms a 4 s fallback so a broken frontend can never
+  leave an invisible app. Showing the window before the remembered bounds are restored is what
+  produced the brief centred-window flash on launch - do not flip `visible` back to true.
+- **Windows resize pacing.** `aspect_win.rs` subclasses the window procedure. `WM_SIZING` corrects
+  the proposed rectangle before Windows applies it; `WM_SIZE` is forwarded to tao/wry at most once
+  per display refresh (rate read from the window's DC, clamped to 3-42 ms), with the final size
+  flushed by a timer or `WM_EXITSIZEMOVE`. Maximise and minimise messages bypass the coalescing
+  and clear any pending size. Do not forward every mouse-driven `WM_SIZE` again.
 - **Close flow** is centralised: the shell's ✕ calls the `request_close` command, and the
   `CloseRequested` handler applies the same `closeBehavior`. Do not call `window.close()` directly.
 - **Language:** `settings.language` is `system | en | fi` (default `system`). `detectSystemLanguage`
@@ -114,10 +124,13 @@ resolve through `vite/upstream-assets.ts`.
   - Linux: `update.install` replaces the AppImage (or runs dpkg/rpm through the plugin's graphical
     privilege prompt for `.deb`/`.rpm`), then `app.restart()` relaunches.
   - Only NSIS (`windows-x86_64-nsis`) and AppImage/deb/rpm (`linux-x86_64-appimage|deb|rpm`) are in
-    `latest.json`. MSI and portable builds have no target key, so `check()` returns `TargetsNotFound`
-    and the UI reports that the build cannot self-update (download the new package manually).
-    Do not add a generic `windows-x86_64`/`linux-x86_64` fallback pointing at an installer: portable
-    builds would silently try to turn themselves into an installed app.
+    `latest.json`. MSI and portable builds have no target key, so `check()` returns `TargetsNotFound`.
+    `check_for_update` then does a version-only fallback check with `windows-x86_64-nsis` /
+    `linux-x86_64-appimage` and, if a newer version exists, returns `available: true, supported:
+    false` without storing anything for download. Settings shows **View latest release**, which
+    calls `open_release_page` (`platform::open_url`, default browser) instead of an update button.
+    Do not add a generic `windows-x86_64`/`linux-x86_64` manifest key or let this fallback download:
+    portable builds would silently try to turn themselves into an installed app.
   - Portable self-update is deliberately not implemented: a portable folder is not a Tauri bundle and
     has no installer to run in place; it would need a separate signed-archive replacement helper.
   - The updater endpoint is `https://github.com/FlamingWater35/abicus-desktop/releases/latest/download/latest.json`.

@@ -59,6 +59,17 @@ export function setAlwaysOnTop(enabled: boolean): Promise<void | undefined> {
   return withWindow(window => window.setAlwaysOnTop(enabled));
 }
 
+/** Reveals the main window once the shell has restored its settings and painted. */
+export async function showMainWindow(): Promise<void> {
+  if (!isTauri) return;
+  const { invoke } = await import("@tauri-apps/api/core");
+  try {
+    await invoke("show_main_window");
+  } catch (error) {
+    console.warn("[abicus-desktop] window could not be shown", error);
+  }
+}
+
 
 /** Asks the Rust side to apply the configured close behaviour. */
 export async function requestClose(): Promise<void> {
@@ -71,7 +82,7 @@ export async function requestClose(): Promise<void> {
  * Tells the native aspect lock how tall the shell header is.
  *
  * The lock shapes the window around the calculator, and the header is the only
- * fixed chrome above it â€” the CSS value is the single source of truth, so the
+ * fixed chrome above it - the CSS value is the single source of truth, so the
  * Rust side is told rather than duplicating the number.
  */
 export async function setWindowChrome(height: number): Promise<void> {
