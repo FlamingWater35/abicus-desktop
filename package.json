@@ -1,7 +1,7 @@
 {
   "name": "abicus-desktop",
   "private": true,
-  "version": "1.2.1",
+  "version": "1.2.2",
   "type": "module",
   "description": "Lightweight cross-platform desktop shell for Abicus (Tauri v2)",
   "license": "MIT",
