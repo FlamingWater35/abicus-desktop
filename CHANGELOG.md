@@ -1,10 +1,10 @@
 # Changelog
 
 All notable changes to Abicus Desktop are recorded here. Versions follow
-[Semantic Versioning](https://semver.org/); the release workflow appends a new
-section on every push to `main` (see `.github/workflows/release.yml`).
+[Semantic Versioning](https://semver.org/); releases are cut from tags and the
+release workflow writes the new section (see `.github/workflows/release.yml`).
 
-## 1.0.0 — 2026-12-14
+## 1.0.0 — 2026-12-15
 
 First release.
 
@@ -24,7 +24,7 @@ First release.
 - Settings popover backed by `tauri-plugin-store`: opacity, native system title
   bar, remember size & position, close-to-tray, window size presets, theme,
   global summon shortcut and Linux safe rendering.
-- System tray (show/hide, pin, theme, quit), global shortcut, persisted window
+- System tray (show/hide, always-on-top, quit), global shortcut, persisted window
   state, and a close-to-tray flow that survives Wayland's missing always-on-top.
 - Keyboard shortcuts: `Ctrl+Shift+C` to copy the last result, `Esc` to close the
   settings popover, double-click title bar to maximise; trackpad pinch/zoom is

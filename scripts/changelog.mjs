@@ -113,7 +113,15 @@ if (heading.test(changelog)) {
   // Reuse the curated section (first release) and refresh its date line.
   const start = changelog.search(heading);
   const next = changelog.indexOf("\n## ", start + 1);
-  const section = changelog.slice(start, next === -1 ? undefined : next).trimEnd();
+  const original = changelog.slice(start, next === -1 ? undefined : next);
+  const section = original.trimEnd().replace(heading, `## ${version} — ${date}`);
+  if (section !== original.trimEnd()) {
+    changelog =
+      changelog.slice(0, start) +
+      section +
+      (next === -1 ? "\n" : "\n\n" + changelog.slice(next + 1));
+    writeFileSync(changelogPath, changelog);
+  }
   console.log(`CHANGELOG.md: reusing the existing ${version} section`);
   writeFileSync(notesPath, `${section}\n`);
 } else {

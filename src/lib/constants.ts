@@ -17,8 +17,6 @@ export const WINDOW_LABEL = "main";
  */
 export const BASE_SIZE = { width: 416, height: 616 } as const;
 
-/** The calculator's aspect ratio; the window is kept on it. */
-
 /**
  * Bounds for the fit-to-window scale. The scale is derived from the window, not
  * chosen by the user: there is no zoom control and the window is kept on the
