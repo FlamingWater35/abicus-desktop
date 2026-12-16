@@ -4,6 +4,16 @@ All notable changes to Abicus Desktop are recorded here. Versions follow
 [Semantic Versioning](https://semver.org/); releases are cut from tags and the
 release workflow writes the new section (see `.github/workflows/release.yml`).
 
+## 1.3.0 — 2026-12-16
+
+### Added
+
+- **shell:** focus the calculator on activation and drop the browser menu (ef7f7bf)
+
+### Maintenance
+
+- **tooling:** use tauri:dev and drop the Windows dev workaround (edf1dcb)
+
 ## 1.2.2 — 2026-12-15
 
 ### Fixed
