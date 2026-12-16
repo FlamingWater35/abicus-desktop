@@ -147,8 +147,7 @@ git clone <this repository>
 cd abicus-desktop
 git submodule update --init --recursive   # required: fetches upstream Abicus
 npm install
-npm run desktop                           # native app with hot reload
-npm run dev:windows                       # same, builds into %LOCALAPPDATA% (see note)
+npm run tauri:dev                         # native app with hot reload
 npm run dev                               # browser-only preview at 127.0.0.1:1420
 ```
 
@@ -156,10 +155,6 @@ npm run dev                               # browser-only preview at 127.0.0.1:14
 | :--- | :--- |
 | Windows | MSVC build tools (VS 2022 C++ workload) and the WebView2 runtime |
 | Linux | `libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf rpm` and a C toolchain |
-
-> **Windows note.** If `npm run desktop` fails with `Access is denied. (os error 5)`, the checkout is
-> in an ACL-restricted or synced folder; `npm run dev:windows` builds into
-> `%LOCALAPPDATA%\abicus-desktop-target` instead.
 
 ### 🔨 Building the Release
 
@@ -199,8 +194,6 @@ npm run changelog -- --version 1.1.0 --previous v1.0.0
 
 - **Blank window / port 1420 in use** — the dev server needs port 1420 free. If Vite reports another
   dev process that isn't running, start Vite with `npx vite --bypass-lock`.
-- **`Failed to setup app: Access is denied. (os error 5)` (Windows)** — run `npm run dev:windows`;
-  the debug build must not live under a synced or ACL-restricted folder.
 - **Missing fonts** — run `git submodule update --init --recursive`.
 - **Flicker on Linux + NVIDIA/Wayland** — enable *Safe rendering mode* and restart.
 - **No tray icon on Linux** — install `libayatana-appindicator3-1`.

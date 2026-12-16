@@ -49,8 +49,7 @@ resize/scale behaviour, settings, tray, packaging and the in-app updater.
 | Install JS deps | `npm install` |
 | Typecheck / lint gate | `npm run typecheck` |
 | Web bundle (Tailwind + fonts) | `npm run build` |
-| Run the native app | `npm run desktop` (Tauri dev, port 1420 fixed) |
-| Run it when the window refuses to open | `npm run dev:windows` (builds into `%LOCALAPPDATA%`) |
+| Run the native app | `npm run tauri:dev` (Tauri dev, port 1420 fixed) |
 | Linux build + window check | `npm run verify:linux` (`--release` for the production build) |
 | Portable package | `npm run portable -- <version>` / `npm run portable:linux -- <version>` |
 | Bump the version / write a changelog entry | `npm run set-version -- <version>`, `npm run changelog -- --version <v> --previous <tag>` |
@@ -106,6 +105,13 @@ resolve through `vite/upstream-assets.ts`.
   per display refresh (rate read from the window's DC, clamped to 3-42 ms), with the final size
   flushed by a timer or `WM_EXITSIZEMOVE`. Maximise and minimise messages bypass the coalescing
   and clear any pending size. Do not forward every mouse-driven `WM_SIZE` again.
+- **No browser chrome.** The webview's right-click menu is disabled natively in
+  `platform::disable_context_menu` (WebView2 `AreDefaultContextMenusEnabled(false)`; WebKitGTK
+  `context-menu` → `true`), and `DesktopShell` cancels DOM `contextmenu` events as well.
+- **Keyboard focus.** The calculator input (`.abi-app input[type='text']`) is focused after the
+  window is revealed and whenever the main window gains focus (`onMainWindowFocus` in
+  `src/lib/window.ts`, called from `DesktopShell`). Typing must work immediately after launch and
+  after restoring from minimized.
 - **Close flow** is centralised: the shell's ✕ calls the `request_close` command, and the
   `CloseRequested` handler applies the same `closeBehavior`. Do not call `window.close()` directly.
 - **Language:** `settings.language` is `system | en | fi` (default `system`). `detectSystemLanguage`
@@ -145,7 +151,7 @@ Run in this order; all must pass before claiming a change works:
 npm run typecheck      # TS strict: noUncheckedIndexedAccess, noUnusedLocals
 npm run build          # Vite: Tailwind scan, upstream fonts emitted under dist/src/assets
 cd src-tauri && cargo fmt --all -- --check && cargo clippy --all-targets -- -D warnings
-npm run desktop        # manual: resize all 8 edges, settings, tray, close
+npm run tauri:dev      # manual: resize all 8 edges, settings, tray, close
 ```
 
 Manual checklist on a real desktop session:
@@ -198,7 +204,7 @@ wsl -d Ubuntu -- bash -lc 'cd ~/abicus-desktop && bash scripts/verify-linux.sh'
 npm run upstream:status                 # record the pinned commit
 git submodule update --remote upstream/abicus
 git diff --submodule=log -- upstream/abicus   # review what changed in Abicus
-npm run typecheck && npm run build && npm run desktop
+npm run typecheck && npm run build && npm run tauri:dev
 git commit -m "chore(upstream): bump abicus to <sha>"
 ```
 
@@ -216,14 +222,8 @@ variables used by `src/styles/abicus.css`, and the `__GIT_REF__` define in `vite
 - **Cargo** downloads need network access to crates.io; if a sandbox blocks schannel, run the cargo
   command with full access. `cargo check` is the fastest signal (no linking).
 - **MSVC `cl : Command line error D8050` when compiling `ring`'s C sources** (the updater pulls in
-  rustls/ring) in a debug profile: the object path can be too long for `/Z7`. For a local check run
-  `CARGO_PROFILE_DEV_DEBUG=0 cargo check`, or build into a short target directory such as
-  `%LOCALAPPDATA%\abicus-desktop-target` (`npm run dev:windows`).
-- **The window may not open from this folder.** When the debug executable lives under a synced or
-  ACL-restricted directory (a synced `Documents` folder, or an agent sandbox), `tauri dev` dies with
-  `Failed to setup app: Access is denied. (os error 5)` while WebView2 creates the window. Build
-  outside the repository instead: `npm run dev:windows` (`scripts/dev-windows.ps1` sets
-  `CARGO_TARGET_DIR` to `%LOCALAPPDATA%\abicus-desktop-target`). Release builds are unaffected.
+  rustls/ring) in a debug profile: the object path can be too long for `/Z7`. For a quick local
+  check run `CARGO_PROFILE_DEV_DEBUG=0 cargo check`.
 - Native builds need MSVC + WebView2 on Windows and `libwebkit2gtk-4.1-dev` on Linux.
 
 ## Style
