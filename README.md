@@ -8,8 +8,8 @@
   </p>
 
   <p align="center">
-    <a href="#-quick-setup">
-      <img src="https://img.shields.io/badge/Get%20Started-Quick%20Setup-2ea44f?style=for-the-badge" alt="Get started">
+    <a href="https://github.com/FlamingWater35/abicus-desktop/releases/latest">
+      <img src="https://img.shields.io/badge/Download-Latest%20Release-2ea44f?style=for-the-badge" alt="Download latest release">
     </a>
   </p>
 
