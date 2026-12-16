@@ -15,6 +15,7 @@ dependencies = [
  "tauri-plugin-store",
  "tauri-plugin-updater",
  "tauri-plugin-window-state",
+ "webkit2gtk",
 ]
 
 [[package]]

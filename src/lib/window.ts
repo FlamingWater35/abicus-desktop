@@ -106,6 +106,27 @@ export async function setTrayLanguage(language: string): Promise<void> {
   }
 }
 
+/**
+ * Subscribes to the main window's focus changes. The returned function
+ * unsubscribes. The native event fires when the window is restored from
+ * minimized and when the tray or global shortcut brings it back.
+ */
+export async function onMainWindowFocus(
+  handler: (focused: boolean) => void,
+): Promise<() => void> {
+  if (!isTauri) return () => {};
+  const { getCurrentWindow } = await import("@tauri-apps/api/window");
+  try {
+    const unlisten = await getCurrentWindow().onFocusChanged(({ payload }) => handler(payload));
+    return () => {
+      void unlisten();
+    };
+  } catch (error) {
+    console.warn("[abicus-desktop] window focus listener failed", error);
+    return () => {};
+  }
+}
+
 export async function copyText(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard?.writeText) {

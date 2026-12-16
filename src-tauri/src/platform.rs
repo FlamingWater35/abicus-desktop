@@ -1,4 +1,44 @@
 use serde::Serialize;
+use tauri::Manager;
+
+/// Removes the webview's built-in right-click menu. The calculator has no
+/// browser chrome and no use for "Reload", "Save as" or "Print".
+pub fn disable_context_menu(app: &tauri::AppHandle) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+
+    #[cfg(target_os = "windows")]
+    {
+        let _ = window.with_webview(|webview| {
+            let controller = webview.controller();
+            let result = unsafe {
+                controller
+                    .CoreWebView2()
+                    .and_then(|core| core.Settings())
+                    .and_then(|settings| settings.SetAreDefaultContextMenusEnabled(false))
+            };
+            if let Err(error) = result {
+                eprintln!(
+                    "[abicus-desktop] webview context menu could not be disabled: {error}"
+                );
+            }
+        });
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        use webkit2gtk::WebViewExt;
+        let _ = window.with_webview(|webview| {
+            webview.inner().connect_context_menu(|_, _, _, _| true);
+        });
+    }
+
+    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    {
+        let _ = window;
+    }
+}
 
 /// Host capabilities reported to the shell so the UI can explain itself
 /// instead of silently doing nothing (Wayland, missing tray, ...).

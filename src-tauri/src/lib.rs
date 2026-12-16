@@ -72,6 +72,7 @@ pub fn run() {
                 aspect::install(&window);
             }
             aspect::normalize(&handle);
+            platform::disable_context_menu(&handle);
 
             if let Err(error) = tray::create(&handle) {
                 // A missing tray must never prevent the calculator from starting.

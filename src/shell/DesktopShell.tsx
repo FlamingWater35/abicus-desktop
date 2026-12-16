@@ -19,12 +19,14 @@ import { useUpdater } from "@/hooks/useUpdater";
 import { useWindowScale } from "@/hooks/useWindowScale";
 import { useMaximized } from "@/hooks/useWindowState";
 import { NATIVE_TITLEBAR_HEIGHT, TITLEBAR_HEIGHT } from "@/lib/constants";
+import { focusCalculatorInput } from "@/lib/focus";
 import { createTranslator, detectSystemLanguage, resolveLanguage } from "@/lib/i18n";
 import type { WindowPreset } from "@/lib/presets";
 import { presetHeight } from "@/lib/presets";
 import {
   copyText,
   minimizeWindow,
+  onMainWindowFocus,
   requestClose,
   resizeTo,
   setTrayLanguage,
@@ -100,13 +102,47 @@ export function DesktopShell() {
       window.requestAnimationFrame(() => {
         if (cancelled) return;
         revealed.current = true;
-        void showMainWindow();
+        void showMainWindow().then(() => {
+          // DOM focus only sticks once the window itself is visible.
+          window.requestAnimationFrame(() => {
+            if (!cancelled) focusCalculatorInput();
+          });
+        });
       });
     });
     return () => {
       cancelled = true;
     };
   }, [ready, chromeHeight]);
+
+  // Give the keyboard back to the calculator whenever the window comes to the
+  // foreground: after a restore from minimized, switching back to the app, or
+  // a tray / global-shortcut summon.
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void onMainWindowFocus(focused => {
+      if (focused) focusCalculatorInput();
+    }).then(stop => {
+      if (disposed) stop();
+      else unlisten = stop;
+    });
+    const refocus = () => focusCalculatorInput();
+    window.addEventListener("focus", refocus);
+    return () => {
+      disposed = true;
+      unlisten?.();
+      window.removeEventListener("focus", refocus);
+    };
+  }, []);
+
+  // The calculator has no browser chrome and no use for its context menu. The
+  // native side disables the WebView menu too; this also covers the browser preview.
+  useEffect(() => {
+    const blockContextMenu = (event: MouseEvent) => event.preventDefault();
+    document.addEventListener("contextmenu", blockContextMenu, true);
+    return () => document.removeEventListener("contextmenu", blockContextMenu, true);
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
